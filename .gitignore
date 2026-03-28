@@ -1,0 +1,11 @@
+__pycache__/
+*.pth
+*.png
+tmp.*
+!asserts/*
+artifacts/
+saved_models/
+saved_figs/
+*.log
+*.err.log
+*.out.log
