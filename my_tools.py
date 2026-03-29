@@ -2,6 +2,7 @@ import numpy as np
 from tqdm import tqdm
 from typing import Dict, List, Tuple
 import torch
+import os
 # %matplotlib widget
 import matplotlib.pyplot as plt
 
@@ -83,6 +84,9 @@ def save_checkpoint(epoch, loss_record, model: torch.nn.Module, optimizer: torch
         'model_state_dict': model.state_dict(),
         'optimizer_state_dict': optimizer.state_dict()
     }
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     torch.save(state, path)
 
 
@@ -143,6 +147,7 @@ def confusion_matrix(predictions, targets, plot_name: str = None, tag_len: int =
         plt.colorbar()
         plt.title(f'{plot_name}\n{log}')
         if if_save:
+            os.makedirs('saved_figs', exist_ok=True)
             plt.savefig(f'saved_figs/{plot_name}.png')
         plt.show()
 
@@ -161,6 +166,7 @@ def plot_loss(loss_record: Dict[str, List[float]], plot_name: str):
     plt.xlabel('epoch')
     plt.ylabel('loss')
     plt.title(f'{plot_name}\nmax acc: {max(loss_record["acc"]):.3f} min loss:{min(loss_record["test"]):.5f}')
+    os.makedirs('saved_figs', exist_ok=True)
     plt.savefig(f'saved_figs/{plot_name}_loss.png')
     plt.show()
     plt.close()

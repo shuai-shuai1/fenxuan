@@ -8,6 +8,7 @@ import pandas as pd
 from typing import List, Tuple
 from joblib import Parallel, delayed
 import random
+import os
 
 
 TAG_LEN = 12
@@ -34,13 +35,27 @@ def read_txt(filepath):
 
 
 # 并行读取训练数据集
+def _resolve_dataset_file(*parts):
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.join(base_dir, "..", *parts),
+        os.path.join(base_dir, *parts),
+        os.path.join("..", *parts),
+        os.path.join(*parts),
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            return path
+    return candidates[0]
+
+
 def read_train_data(file_index):
-    return read_txt(f"../训练数据集/信号类型{file_index+1}训练集.txt")
+    return read_txt(_resolve_dataset_file("训练数据集", f"信号类型{file_index+1}训练集.txt"))
 
 
 # 并行创建验证数据集
 def read_test_data(file_index):
-    return read_txt(f"../验证数据集/验证集{file_index+1}.txt")
+    return read_txt(_resolve_dataset_file("验证数据集", f"验证集{file_index+1}.txt"))
 
 
 def read_dfs() -> Tuple[List[pd.DataFrame], List[pd.DataFrame]]:
