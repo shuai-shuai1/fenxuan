@@ -1,105 +1,117 @@
-﻿# fenxuan
+# fenxuan (2nd-EBDSC-main)
 
-2nd-EBDSC-main 项目代码仓库，当前包含两条可运行主线：
+Two-stage sorting pipeline (Windows-first, Linux-compatible):
 
-1. baseline：`tcn_pos_all.py`（原始训练/验证/测试流程）
-2. soft prior fusion：`UMAP + HDBSCAN` 先验缓存 + `train_soft_fusion.py`
+- Stage-1: `UMAP + HDBSCAN` -> soft priors
+- Stage-2: baseline-like backbone + strict residual late fusion
 
-## 数据集
+## Protocol (Locked)
 
-仓库已包含：
+- `baseline` and `two-stage` both select best checkpoint by `valid3 Macro-F1` only.
+- `targetmini` is final-report only:
+  - never used for early stopping
+  - never used for best-checkpoint selection
+  - never used for threshold/model selection
+- Final report always includes:
+  - `valid1`, `valid2`, `valid3`, `targetmini`
 
-- `训练数据集/信号类型1~12训练集.txt`
-- `验证数据集/验证集1~3.txt`
+## Training Artifacts (Baseline + Two-stage Aligned)
 
-注意：验证集单文件较大（>100MB），使用 **Git LFS** 管理。首次克隆后请执行：
+- New CLI option: `--artifact_every` (default `10`)
+- Every `artifact_every` epochs:
+  - export `valid3` confusion matrix to `saved_figs/`
+  - refresh training curve (includes `train_loss`, `valid3_loss`, `valid3_macro_f1`, `valid3_acc`)
+- At training end (best checkpoint by `valid3 macro_f1`):
+  - export final confusion matrices for `valid1/valid2/valid3/targetmini`
+- Unified metric reports:
+  - `logs/<run_name>_history.json`
+  - `logs/<run_name>_final_report.json`
 
-```bash
-git lfs install
-git lfs pull
-```
+## Prior Cache Schema
 
-## 环境准备
+For each split (`train`, `valid`, `valid1`, `valid2`, `valid3`, `targetmini`):
 
-### Linux
+- `<split>_priors.npy`: token-level priors, `float32 [N, L, 4]`
+- `<split>_prior_vec.npy`: window prior vector, `float32 [N, 6]`
+- `<split>_q.npy`: window quality/reliability vector, `float32 [N, 8]`
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -U pip setuptools wheel
-pip install -r requirements.txt
-pip install umap-learn hdbscan
-```
+### `prior_vec` field order (`[N,6]`)
 
-### Windows
+1. `p_conf`
+2. `p_anom`
+3. `n_clusters_norm`
+4. `largest_cluster_ratio`
+5. `prior_entropy`
+6. `prior_margin`
 
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -U pip setuptools wheel
-pip install -r requirements.txt
-pip install umap-learn hdbscan
-```
+### `q` field order (`[N,8]`, real Stage-1 semantics)
 
-## 运行命令
+1. `all_noise_flag`
+2. `fallback_umap_flag`
+3. `fallback_hdb_flag`
+4. `n_clusters_norm`
+5. `largest_cluster_ratio`
+6. `prior_entropy`
+7. `prior_margin`
+8. `boundary_ratio`
 
-### 1) baseline 训练
+### Train-time gate input extension
 
-```bash
-python3 tcn_pos_all.py --cuda 0 --batch_size 6 --max_epoch 400 --plot_mode save_only
-```
+`q_ext = concat(q, prior_masked_flag, prior_corrupted_flag)` -> `[N,10]`
 
-### 2) 结构审计 + 固定窗口导出
+- `q` remains real Stage-1 stats.
+- perturbation status is injected by explicit flags only.
 
-```bash
-python3 audit_baseline_structure.py --cuda 0 --batch_size 6 --dump_windows artifacts/windows_fixed_full
-```
+## Strict Residual Fusion
 
-### 3) 并行构建 prior cache
+`model_soft_fusion.py` implements:
 
-```bash
-python3 -m presort_ebdsc.build_prior_cache \
-  --windows_dir artifacts/windows_fixed_full \
-  --out_dir artifacts/prior_cache \
-  --n_jobs 16 \
-  --chunk_size 64 \
-  --parallel_backend loky
-```
+`logits = logits_main + g * delta_prior`
 
-### 4) soft fusion 训练
+- `logits_main` fixed as `[B, L, C]`
+- `delta_prior` explicitly expanded to same shape `[B, L, C]` before addition
+- no implicit broadcast for residual add
+- force-zero gate path verifies strict degradation to baseline main branch
 
-```bash
-python3 train_soft_fusion.py \
-  --cuda 0 \
-  --windows_dir artifacts/windows_fixed_full \
-  --prior_dir artifacts/prior_cache \
-  --batch_size 6 \
-  --max_epoch 400 \
-  --plot_mode save_only
-```
+## Dynamic `n_clusters_norm` Denominator
 
-## 关键说明
+`n_clusters_norm = min(n_clusters / num_known_classes, 1.0)`
 
-- baseline 默认 `batch_size=6`。
-- baseline 已增加 `mloss` 缺失时安全回退：优先 `*_mloss.pth`，否则回退 `*_cp-*.pth`，都不存在则使用内存模型继续评估。
-- prior cache 构建器支持并行，不改变先验算法定义。
-- 数据读取已兼容两种路径：
-  - `../训练数据集` / `../验证数据集`
-  - `./训练数据集` / `./验证数据集`
+Priority:
 
-## 目录（核心）
+1. runtime arg
+2. prior/meta field
+3. fallback default `12`
 
-- `tcn_pos_all.py`：baseline 训练入口
-- `audit_baseline_structure.py`：结构审计与固定窗口导出
-- `presort_ebdsc/build_prior_cache.py`：先验缓存构建（支持并行）
-- `train_soft_fusion.py`：soft fusion 训练入口
-- `dataset_with_priors.py`：主输入与先验联合数据集
-- `model_soft_fusion.py`：late fusion 模型
+## Training Defaults (Conservative v1)
 
-## 持续更新
+- complexity sampling ratio: `high/mid/low = 55/30/15`
+- `prior_dropout_p = 0.15`
+- `prior_corruption_p = 0.10`
+- consistency loss on perturbed samples enabled
+- backbone unchanged
+
+## Main Entrypoints
+
+### Baseline
 
 ```bash
-git add -A
-git commit -m "update: your message"
-git push
+python tcn_pos_all.py --cuda 0 --batch_size 6 --max_epoch 400 --plot_mode save_only
+```
+
+### Two-stage (audit windows + build priors + soft fusion)
+
+```bash
+# Linux helper
+bash scripts/run_two_stage.sh
+
+# Windows helper
+powershell -ExecutionPolicy Bypass -File scripts/run_two_stage.ps1
+```
+
+or run Python scripts directly:
+
+```bash
+python audit_baseline_structure.py --cuda 0 --batch_size 6 --dump_windows artifacts/windows_fixed_full --with_priors --prior_out_dir artifacts/prior_cache --num_known_classes 12
+python train_soft_fusion.py --cuda 0 --windows_dir artifacts/windows_fixed_full --prior_dir artifacts/prior_cache --batch_size 6 --complex_mix_ratio 55,30,15 --prior_dropout_p 0.15 --prior_corruption_p 0.10
 ```

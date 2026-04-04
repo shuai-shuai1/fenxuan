@@ -13,6 +13,12 @@ HARD="${HARD:-80}"
 RG="${RG:-1}"
 MAX_EPOCH="${MAX_EPOCH:-400}"
 PLOT_MODE="${PLOT_MODE:-save_only}"
+NUM_WORKERS="${NUM_WORKERS:-}"
+MIX_N_JOBS="${MIX_N_JOBS:-}"
+AMP_MODE="${AMP_MODE:-auto}"
+ARTIFACT_EVERY="${ARTIFACT_EVERY:-10}"
+TARGETMINI_SIZE1="${TARGETMINI_SIZE1:-10}"
+TARGETMINI_SIZE2="${TARGETMINI_SIZE2:-100}"
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT_DIR"
@@ -32,8 +38,20 @@ LOG_FILE="logs/baseline_${RUN_TS}.log"
   echo "[baseline] start: $(date '+%F %T')"
   echo "[baseline] cwd: $PROJECT_DIR"
   echo "[baseline] cuda_id=${CUDA_ID} batch_size=${BATCH_SIZE} max_epoch=${MAX_EPOCH}"
+  echo "[baseline] num_workers=${NUM_WORKERS:-auto} mix_n_jobs=${MIX_N_JOBS:-auto} amp=${AMP_MODE}"
+  echo "[baseline] best checkpoint selected by valid3 macro-f1; targetmini final-report only"
+  echo "[baseline] targetmini_size=${TARGETMINI_SIZE1}x${TARGETMINI_SIZE2}"
+  echo "[baseline] artifact_every=${ARTIFACT_EVERY}"
   echo "[baseline] log: $LOG_FILE"
 } | tee "$LOG_FILE"
+
+EXTRA_ARGS=()
+if [[ -n "$NUM_WORKERS" ]]; then
+  EXTRA_ARGS+=(--num_workers "$NUM_WORKERS")
+fi
+if [[ -n "$MIX_N_JOBS" ]]; then
+  EXTRA_ARGS+=(--mix_n_jobs "$MIX_N_JOBS")
+fi
 
 stdbuf -oL -eL python tcn_pos_all.py \
   --cuda "$CUDA_ID" \
@@ -46,6 +64,11 @@ stdbuf -oL -eL python tcn_pos_all.py \
   --hard "$HARD" \
   --rg "$RG" \
   --max_epoch "$MAX_EPOCH" \
-  --plot_mode "$PLOT_MODE" 2>&1 | tee -a "$LOG_FILE"
+  --artifact_every "$ARTIFACT_EVERY" \
+  --targetmini_size1 "$TARGETMINI_SIZE1" \
+  --targetmini_size2 "$TARGETMINI_SIZE2" \
+  --amp "$AMP_MODE" \
+  --plot_mode "$PLOT_MODE" \
+  "${EXTRA_ARGS[@]}" 2>&1 | tee -a "$LOG_FILE"
 
 echo "[baseline] done: $(date '+%F %T')" | tee -a "$LOG_FILE"

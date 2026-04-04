@@ -9,6 +9,7 @@ from typing import List, Tuple
 from joblib import Parallel, delayed
 import random
 import os
+import warnings
 
 
 TAG_LEN = 12
@@ -175,7 +176,7 @@ def to_dict(df: pd.DataFrame, reshap=False):
     d_2["PA"] = (df["PA"])
 
     # * DOA
-    d_2["DOA"] = (df["TOA"])
+    d_2["DOA"] = (df["DOA"])
 
     # * TAG
     d_tag["TAG"] = df["TAG"].astype(np.int32)
@@ -223,6 +224,12 @@ def _gen_mix_job(df_list: List[pd.DataFrame], size_2, if_time_reshap=False, test
     df = df.sort_values(by="TOA", ascending=True, ignore_index=True)
 
     mixed_windows = []
+    if len(df) < WINDOW_SIZE:
+        warnings.warn(
+            f"[{DATA_NAME}] skip _gen_mix_job: len(df)={len(df)} < WINDOW_SIZE={WINDOW_SIZE}",
+            RuntimeWarning,
+        )
+        return mixed_windows
     for _ in range(size_2):
         start = random.randint(0, len(df) - WINDOW_SIZE)
         m2, m3 = to_dict(df[start:start + WINDOW_SIZE], reshap=True)
@@ -246,6 +253,12 @@ def mix_data_gen(df_list: List[pd.DataFrame], size_1: int, size_2: int, n_jobs: 
 
 def _target_domain_job(df: pd.DataFrame, size_2):
     mixed_windows = []
+    if len(df) < WINDOW_SIZE:
+        warnings.warn(
+            f"[{DATA_NAME}] skip _target_domain_job: len(df)={len(df)} < WINDOW_SIZE={WINDOW_SIZE}",
+            RuntimeWarning,
+        )
+        return mixed_windows
     for _ in range(size_2):
         start = random.randint(0, len(df) - WINDOW_SIZE)
         m2, m3 = to_dict(df[start:start + WINDOW_SIZE], reshap=False)
