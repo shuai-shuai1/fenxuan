@@ -1,551 +1,666 @@
-# %%
-# Modern TCN 推荐参数
-import numpy as np
-from tqdm import tqdm
-from typing import List
+import argparse
+import datetime
+import importlib
+import json
 import os
+import warnings
+from typing import Dict, List, Tuple
+
+if "--plot_mode" in os.sys.argv and "save_only" in os.sys.argv:
+    import matplotlib
+
+    matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+import numpy as np
 import torch
-from torch import nn, Tensor
 import torch.utils.data as Data
 from joblib import parallel_backend
+from sklearn.metrics import accuracy_score, confusion_matrix as sk_confusion_matrix, f1_score, precision_score, recall_score
+from torch import nn
+from tqdm import tqdm
 
-# %matplotlib widget
-from typing import List
-import datetime
-now = datetime.datetime.now().strftime('%m%d_%H-%M')
-
-
-# plt.rcParams['font.sans-serif'] = ['WenQuanYi Micro Hei']  # 中文字体设置
-# plt.rcParams['axes.unicode_minus'] = False  # 负号显示设置
-
-"""
-Hard ~.8
-TCN_amp_128D24L2R_POS_woRFnoise_mloss_0.333_cp-221.pth -> TCN_linear_mask_128D24L2R_POS_ALL_mloss_0.325_cp-209.pth
-Pre: 29.752, Rec: 27.866, Acc: 68.288 -> Pre: 34.004, Rec: 26.359, Acc: 70.955
-Pre: 62.469, Rec: 58.693, Acc: 81.622 -> Pre: 57.910, Rec: 54.157, Acc: 82.411
-Pre: 89.584, Rec: 89.008, Acc: 88.563 -> Pre: 88.007, Rec: 87.897, Acc: 88.242
-提交测试：0.6912 -> 0.7119
-
-Easy: (.2/.2/.1/.2)
-TCN_amp_128D24L2R_POS_woRFnoise_mloss_0.333_cp-221.pth -> TCN_128D24L2R_PosAll_Easy_mloss_0.286_cp-297.pth
-Pre: 29.752, Rec: 27.866, Acc: 68.288 -> Pre: 48.079, Rec: 34.512, Acc: 67.521
-Pre: 62.469, Rec: 58.693, Acc: 81.622 -> Pre: 62.987, Rec: 58.754, Acc: 81.976
-Pre: 89.584, Rec: 89.008, Acc: 88.563 -> Pre: 89.700, Rec: 89.632, Acc: 90.007
-
-目前最优 baseline：先 StepLR，再 CosineAnnealingLR
-"""
-
-# %% [markdown]
-# 命令行参数示例：`python tcn_pos_all.py --cuda 4 --batch_size 6 --num_layers 24 --ratio 2`
-import argparse
-parser = argparse.ArgumentParser(description='Code for 2nd EBDSC -- Wide-Value-Embs TCN -- by framist',
-                                 formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-parser.add_argument('--cuda', type=int, default=0, help='所使用的 cuda 设备，暂不支持多设备并行')
-parser.add_argument('--num_layers', type=int, default=24, help='layers of modernTCN')
-parser.add_argument('--batch_size', type=int, default=6, help='batch size')
-parser.add_argument('--ratio', type=int, default=2, help='ffn ratio')
-parser.add_argument('--ls', type=int, default=51, help='large kernel sizes')
-parser.add_argument('--ss', type=int, default=5, help='small kernel size')
-parser.add_argument('--dp', type=float, default=0.5, help='drop out')
-parser.add_argument('--hard', type=int, default=80, help='hard ratio (%) for mask')
-parser.add_argument('--rg', type=int, default=1, help='re-gen data epoch')
-parser.add_argument('--max_epoch', type=int, default=400, help='max train epoch')
-parser.add_argument('--lr_step_size', type=int, default=0, help='manual StepLR step_size, <=0 means auto by batch size')
-parser.add_argument('--mix_test', action='store_true', default=False, help='是否混入测试集训练')
-parser.add_argument('--plot_mode', type=str, default='save_only', choices=['save_only', 'show'], help='save_only: no popup, show: display plot windows')
-
-# 对照、消融实验的一些参数
-parser.add_argument('--learnable_emb', action='store_true', default=False, help='是否使用可学习的 emb（原 modernTCN）而非 WVE')
-parser.add_argument('--model', type=str, default='modernTCN', help='backbone 模型选择')
-parser.add_argument('--manual', action='store_true', default=False, help='是否手动构建交织，需要 learnable_emb')
-parser.add_argument('--pri', action='store_true', default=False, help='是否使用 PRI 而非 TOA')
-parser.add_argument('--fmask', type=str, default='r', help='mask 方式 r: randMask, m: meanMask, c: constMask')
-
-parser_args = parser.parse_args()
-
-if parser_args.batch_size <= 0:
-    raise ValueError(f"batch_size must be > 0, got {parser_args.batch_size}")
-if parser_args.lr_step_size < 0:
-    raise ValueError(f"lr_step_size must be >= 0, got {parser_args.lr_step_size}")
-
-use_cuda = True
-device = torch.device(f"cuda:{parser_args.cuda}" if (
-    use_cuda and torch.cuda.is_available()) else "cpu")
-# device = torch.device("cpu")
-print("CUDA Available: ", torch.cuda.is_available(), 'use:', device)
+from ModernTCN import ModernTCNnew
+from my_datastes import MyDataSet, MyDataSet_woEmb
+from my_tools import save_checkpoint, seed_everything
 
 
 TAG_LEN = 12
-BATCH_SIZE = parser_args.batch_size
-INPUT_CHANNELS = 5 
-
-# kernel_size = 51  # 51 5 7 9 11 13 15 17 19 21 23 25 27 29 31 33 35
-POS_D = D = 128  
-P = 1
-S = 1
-R = parser_args.ratio
-NUM_LAYERS = parser_args.num_layers 
-DROP_OUT = parser_args.dp # dropout 仅指分类头的。不能在主干。ref. https://arxiv.org/abs/1801.05134v1
-HARD_RATIO = parser_args.hard
-RE_GEN_DATA_EPOCH = parser_args.rg
-MAX_TRAIN_EPOCH = parser_args.max_epoch
-PARALLEL_BACKEND = 'threading' if os.name == 'nt' else 'loky'
-MIX_N_JOBS = 1 if os.name == 'nt' else -1
-DATALOADER_WORKERS = 0 if os.name == 'nt' else 4
-print(f"parallel_backend={PARALLEL_BACKEND}")
-print(f"mix_n_jobs={MIX_N_JOBS}, dataloader_workers={DATALOADER_WORKERS}")
-
-if parser_args.manual and parser_args.learnable_emb:
-    from mix_data_pos_all_manual import *
-elif parser_args.pri:
-    from mix_data_pos_all_PRI import *
-else:
-    from mix_data_pos_all import *
-
-if parser_args.fmask == 'r':
-    F_MASK = lambda x: torch.rand_like(x) * 2 - 1
-elif parser_args.fmask == 'm':
-    F_MASK = lambda x: torch.mean(x, axis=0)
-elif parser_args.fmask == 'c':
-    F_MASK = lambda x: torch.zeros_like(x)
-
-# TCN: modern TCN
-# Linear 线性（模）值域宽尺度特征提取
-# mask（mean 掩码）掩码难样本处理 randMask 随机掩码
-# D L R: TCN 参数
-# MT: 混入测试集 mix test
-# Easy: 2,2,1,2
-# Hr_: hard ratio + m r c (掩码方式)
-NAME = f'{DATA_NAME}{HARD_RATIO}Hr{parser_args.fmask}{RE_GEN_DATA_EPOCH}R'
+D = 128
+INPUT_CHANNELS = 5
+PARALLEL_BACKEND = "threading" if os.name == "nt" else "loky"
 
 
-IF_MIX_TEST = parser_args.mix_test
-if IF_MIX_TEST:
-    NAME = NAME + '_MT' 
+def resolve_amp_mode(requested: str, run_device: torch.device):
+    if run_device.type != "cuda" or requested == "off":
+        return False, torch.float16, "off"
+    if requested == "fp16":
+        return True, torch.float16, "fp16"
+    if requested == "bf16":
+        if torch.cuda.is_bf16_supported():
+            return True, torch.bfloat16, "bf16"
+        warnings.warn("bf16 is not supported on this GPU, falling back to fp16.", RuntimeWarning)
+        return True, torch.float16, "fp16"
+    if torch.cuda.is_bf16_supported():
+        return True, torch.bfloat16, "bf16"
+    return True, torch.float16, "fp16"
 
-IF_LAERNABLE_EMB = parser_args.learnable_emb
-if IF_LAERNABLE_EMB:
-    NAME = NAME + '_LEmb'
-    from my_datastes import MyDataSet_woEmb as MyDataSet
-else:
-    from my_datastes import MyDataSet
 
-if parser_args.plot_mode == 'save_only':
-    import matplotlib
-    matplotlib.use('Agg')
+def _resolve_mix_module(manual: bool, pri: bool):
+    if manual:
+        return importlib.import_module("mix_data_pos_all_manual")
+    if pri:
+        return importlib.import_module("mix_data_pos_all_PRI")
+    return importlib.import_module("mix_data_pos_all")
 
-from my_tools import *
-seed_everything()
-print(f"plot_mode={parser_args.plot_mode}")
 
-# %% 模型、优化器选择
-if parser_args.model == 'modernTCN':
-    NAME = f'TCN_{parser_args.ls}KS{parser_args.ss}_{D}D{NUM_LAYERS}L{R}R{DROP_OUT*10:.0f}dp_{NAME}'
-    # from TCNmodelPosAll import ModernTCN_DC
-    from ModernTCN import ModernTCNnew
-    # 不可结构重参数化：
-    # model = ModernTCN_DC(INPUT_CHANNELS, WINDOW_SIZE, TAG_LEN, D=D,
-    #                      P=P, S=S, kernel_size=kernel_size, r=R, num_layers=NUM_LAYERS, pos_D=POS_D).to(device)
+def _build_name(args, data_name: str) -> str:
+    name = f"{data_name}{args.hard}Hr{args.fmask}{args.rg}R"
+    if args.mix_test:
+        name += "_MT"
+    if args.learnable_emb:
+        name += "_LEmb"
+    if args.model == "modernTCN":
+        name = (
+            f"TCN_{args.ls}KS{args.ss}_{D}D{args.num_layers}L{args.ratio}R"
+            f"{args.dp * 10:.0f}dp_{name}"
+        )
+    return name
 
-    # 可结构重参数化：
-    model = ModernTCNnew(INPUT_CHANNELS, 
-                        TAG_LEN, 
-                        D=D,
-                        ffn_ratio=R, 
-                        num_layers=NUM_LAYERS, 
-                        large_sizes=parser_args.ls,
-                        small_size=parser_args.ss,
-                        backbone_dropout=0.,
-                        head_dropout=DROP_OUT,
-                        stem = IF_LAERNABLE_EMB
-                        ).to(device)
-    
-    
-    # * CNN 使用的优化器
-    
-    learn_rate = 4e-3
-    # learn_rate = 2e-4
-    # MIN_LR = 1e-4
-    # optimizer = torch.optim.SGD(model.parameters(), lr=1e-2, momentum=0.99)
-    # optimizer = torch.optim.Adam(model.parameters(), lr=learn_rate)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=learn_rate)
 
-    # < 50  e 0.004
-    # < 100 e 0.002
-    # < 150 e 0.001
-    # < 200 e 0.0005
-    # < 250 e 0.00025
-    # < 300 e 0.000125
-    if parser_args.lr_step_size > 0:
-        step_size = parser_args.lr_step_size
+def _resolve_fmask(mode: str):
+    if mode == "r":
+        return lambda x: torch.rand_like(x) * 2 - 1
+    if mode == "m":
+        return lambda x: torch.mean(x, axis=0)
+    if mode == "c":
+        return lambda x: torch.zeros_like(x)
+    raise ValueError(f"unsupported fmask mode: {mode}")
+
+
+def _make_data(d: List[List[np.ndarray]]) -> Tuple[np.ndarray, np.ndarray]:
+    if not d:
+        return (
+            np.empty((0, 1024, 5), dtype=np.float32),
+            np.empty((0, 1024, 1), dtype=np.int64),
+        )
+    inputs = np.array([i[0] for i in d], dtype=np.float32)
+    targets = np.array([i[-1] for i in d], dtype=np.int64) - 1
+    return inputs, targets
+
+
+def _build_full_windows_from_df(mix_module, df) -> List[List[np.ndarray]]:
+    windows: List[List[np.ndarray]] = []
+    window_size = int(getattr(mix_module, "WINDOW_SIZE", 1024))
+    if df.shape[0] < window_size:
+        return windows
+    for i in range(0, df.shape[0] - window_size + 1, window_size):
+        df_window = df.iloc[i : i + window_size, :]
+        m2, m3 = mix_module.to_dict(df_window, reshap=False)
+        windows.append([m2, m3])
+    return windows
+
+
+def _build_loader(
+    inputs: np.ndarray,
+    targets: np.ndarray,
+    batch_size: int,
+    learnable_emb: bool,
+    hard,
+    fmask: str,
+    shuffle: bool,
+    num_workers: int,
+    pin_memory: bool,
+):
+    x = torch.as_tensor(inputs, dtype=torch.float32)
+    y = torch.as_tensor(targets, dtype=torch.long)
+    if learnable_emb:
+        ds = MyDataSet_woEmb(x, y, hard=hard)
+    else:
+        ds = MyDataSet(x, y, hard=hard, f_mask=_resolve_fmask(fmask))
+    return Data.DataLoader(
+        ds,
+        batch_size=batch_size,
+        shuffle=shuffle,
+        num_workers=num_workers,
+        pin_memory=pin_memory,
+    )
+
+
+def criterion(outputs: torch.Tensor, targets: torch.Tensor):
+    return nn.CrossEntropyLoss()(outputs.view(-1, TAG_LEN), targets.view(-1))
+
+
+def _save_confusion_figure(
+    preds: np.ndarray,
+    tgts: np.ndarray,
+    fig_path: str,
+    title: str,
+    num_classes: int = TAG_LEN,
+) -> None:
+    if preds.size <= 0 or tgts.size <= 0:
+        return
+    cm = sk_confusion_matrix(tgts, preds, labels=np.arange(num_classes))
+    cm_norm = cm / np.maximum(1, cm.sum(axis=1, keepdims=True))
+
+    os.makedirs(os.path.dirname(fig_path), exist_ok=True)
+    fig, ax = plt.subplots(figsize=(7.2, 6.2))
+    im = ax.imshow(cm_norm, cmap="Blues", vmin=0.0, vmax=1.0)
+    for i in range(num_classes):
+        for j in range(num_classes):
+            val = int(cm[i, j])
+            if val > 0:
+                ax.text(j, i, str(val), ha="center", va="center", fontsize=7, color="black")
+    ax.set_xlabel("Prediction")
+    ax.set_ylabel("Target")
+    ax.set_title(title)
+    ax.set_xticks(range(num_classes))
+    ax.set_yticks(range(num_classes))
+    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    fig.tight_layout()
+    fig.savefig(fig_path, dpi=180)
+    plt.close(fig)
+
+
+def _save_curve_figure(history: Dict[str, List[Dict[str, float]]], fig_path: str, title: str) -> None:
+    if not history.get("train") or not history.get("valid3"):
+        return
+    os.makedirs(os.path.dirname(fig_path), exist_ok=True)
+    epochs = [d["epoch"] for d in history["train"]]
+    train_loss = [float(d.get("loss", 0.0)) for d in history["train"]]
+    valid3_loss = [float(d.get("loss", 0.0)) for d in history["valid3"]]
+    valid3_macro_f1 = [float(d.get("macro_f1", 0.0)) for d in history["valid3"]]
+    valid3_acc = [float(d.get("acc", 0.0)) for d in history["valid3"]]
+    valid3_weighted_f1 = [float(d.get("weighted_f1", 0.0)) for d in history["valid3"]]
+
+    fig, ax = plt.subplots(figsize=(8.4, 5.8))
+    ax.plot(epochs, train_loss, label="train_loss", linewidth=1.4)
+    ax.plot(epochs, valid3_loss, label="valid3_loss", linewidth=1.4)
+    ax.plot(epochs, valid3_macro_f1, label="valid3_macro_f1", linewidth=1.4)
+    ax.plot(epochs, valid3_acc, label="valid3_acc", linewidth=1.4)
+    ax.plot(epochs, valid3_weighted_f1, label="valid3_weighted_f1", linewidth=1.4)
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Metric")
+    ax.set_title(title)
+    ax.grid(alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(fig_path, dpi=180)
+    plt.close(fig)
+
+
+def evaluate_split(
+    model: nn.Module,
+    loader: Data.DataLoader,
+    device: torch.device,
+    amp_enabled: bool,
+    amp_dtype,
+    return_arrays: bool = False,
+):
+    model.eval()
+    losses = []
+    preds = []
+    tgts = []
+    with torch.no_grad():
+        for x, y in loader:
+            x = x.to(device)
+            y = y.to(device)
+            with torch.cuda.amp.autocast(enabled=amp_enabled, dtype=amp_dtype):
+                logits = model(x)
+                loss = criterion(logits, y)
+            losses.append(float(loss.item()))
+            preds.append(torch.argmax(logits.view(-1, TAG_LEN), dim=-1).cpu().numpy())
+            tgts.append(y.view(-1).cpu().numpy())
+
+    if preds:
+        p = np.concatenate(preds)
+        t = np.concatenate(tgts)
+        macro_f1 = float(f1_score(t, p, average="macro", zero_division=0))
+        weighted_f1 = float(f1_score(t, p, average="weighted", zero_division=0))
+        acc = float(accuracy_score(t, p))
+        pre_macro = float(precision_score(t, p, average="macro", zero_division=0))
+        rec_macro = float(recall_score(t, p, average="macro", zero_division=0))
+    else:
+        p = np.array([], dtype=np.int64)
+        t = np.array([], dtype=np.int64)
+        macro_f1 = 0.0
+        weighted_f1 = 0.0
+        acc = 0.0
+        pre_macro = 0.0
+        rec_macro = 0.0
+
+    metrics = {
+        "loss": float(np.mean(losses)) if losses else 0.0,
+        "acc": acc,
+        "macro_f1": macro_f1,
+        "weighted_f1": weighted_f1,
+        "precision_macro": pre_macro,
+        "recall_macro": rec_macro,
+        "g_mean_clean": None,
+        "g_mean_masked": None,
+        "g_mean_corrupted": None,
+    }
+    if return_arrays:
+        return metrics, p, t
+    return metrics
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Baseline ModernTCN trainer (valid3 macro-f1 model selection)",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument("--cuda", type=int, default=0)
+    parser.add_argument("--num_layers", type=int, default=24)
+    parser.add_argument("--batch_size", type=int, default=6)
+    parser.add_argument("--ratio", type=int, default=2)
+    parser.add_argument("--ls", type=int, default=51)
+    parser.add_argument("--ss", type=int, default=5)
+    parser.add_argument("--dp", type=float, default=0.5)
+    parser.add_argument("--hard", type=int, default=80)
+    parser.add_argument("--rg", type=int, default=1)
+    parser.add_argument("--max_epoch", type=int, default=400)
+    parser.add_argument("--lr_step_size", type=int, default=0)
+    parser.add_argument(
+        "--artifact_every",
+        type=int,
+        default=10,
+        help="Export valid3 confusion matrix and curve every N epochs.",
+    )
+    parser.add_argument("--num_workers", type=int, default=None)
+    parser.add_argument("--mix_n_jobs", type=int, default=None)
+    parser.add_argument("--amp", type=str, default="auto", choices=["auto", "off", "fp16", "bf16"])
+    parser.add_argument("--mix_test", action="store_true", default=False)
+    parser.add_argument("--plot_mode", type=str, default="save_only", choices=["save_only", "show"])
+    parser.add_argument("--learnable_emb", action="store_true", default=False)
+
+    parser.add_argument("--model", type=str, default="modernTCN")
+    parser.add_argument("--manual", action="store_true", default=False)
+    parser.add_argument("--pri", action="store_true", default=False)
+    parser.add_argument("--fmask", type=str, default="r")
+
+    parser.add_argument("--seed", type=int, default=3407)
+    parser.add_argument("--targetmini_size1", type=int, default=10)
+    parser.add_argument("--targetmini_size2", type=int, default=100)
+
+    args = parser.parse_args()
+
+    if args.model != "modernTCN":
+        raise ValueError("this baseline protocol script currently supports --model modernTCN only")
+    if args.batch_size <= 0:
+        raise ValueError(f"batch_size must be > 0, got {args.batch_size}")
+    if args.artifact_every <= 0:
+        raise ValueError(f"artifact_every must be > 0, got {args.artifact_every}")
+
+    seed_everything(args.seed)
+
+    device = torch.device(f"cuda:{args.cuda}" if torch.cuda.is_available() else "cpu")
+    pin_memory = device.type == "cuda"
+    dataloader_workers = args.num_workers if args.num_workers is not None else (0 if os.name == "nt" else 4)
+    mix_n_jobs = args.mix_n_jobs if args.mix_n_jobs is not None else (1 if os.name == "nt" else -1)
+
+    amp_enabled, amp_dtype, amp_effective = resolve_amp_mode(args.amp, device)
+    use_grad_scaler = amp_enabled and amp_dtype == torch.float16
+    scaler = torch.cuda.amp.GradScaler(enabled=use_grad_scaler)
+
+    mix_module = _resolve_mix_module(args.manual, args.pri)
+    data_name = getattr(mix_module, "DATA_NAME", "PosAll")
+    name = _build_name(args, data_name)
+    now = datetime.datetime.now().strftime("%m%d_%H-%M")
+
+    model = ModernTCNnew(
+        INPUT_CHANNELS,
+        TAG_LEN,
+        D=D,
+        ffn_ratio=args.ratio,
+        num_layers=args.num_layers,
+        large_sizes=args.ls,
+        small_size=args.ss,
+        backbone_dropout=0.0,
+        head_dropout=args.dp,
+        stem=args.learnable_emb,
+    ).to(device)
+
+    optimizer = torch.optim.AdamW(model.parameters(), lr=4e-3)
+    if args.lr_step_size > 0:
+        step_size = args.lr_step_size
     else:
         ref_batch = 50
         ref_step_epoch = 50
-        step_size = max(1, round(ref_step_epoch * BATCH_SIZE / ref_batch))
-    print(f'StepLR step_size={step_size}')
+        step_size = max(1, round(ref_step_epoch * args.batch_size / ref_batch))
     lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=0.5)
 
-
-elif parser_args.model == 'Transformer':
-    if not IF_LAERNABLE_EMB:
-        D = 128 * 5
-        NAME = f'TF_{D}D{NUM_LAYERS}L{R}R{DROP_OUT*10:.0f}dp_{NAME}'
-        from models.Transformer import Model, Configs
-        configs = Configs()
-        configs.d_model = D
-        configs.e_layers = NUM_LAYERS
-        configs.d_ff = D * R
-        configs.n_heads = 4
-        configs.dropout = DROP_OUT
-        
-        model = Model(configs=configs, wide_value_emb=True).to(device)
-    
-    else:
-        D = 128 * 2
-        NAME = f'TF_{D}D{NUM_LAYERS}L{R}R{DROP_OUT*10:.0f}dp_{NAME}'
-        from models.Transformer import Model, Configs
-        configs = Configs()
-        configs.d_model = D
-        configs.e_layers = NUM_LAYERS
-        configs.d_ff = D * R
-        configs.n_heads = 2
-        configs.dropout = DROP_OUT
-        
-        model = Model(configs=configs, wide_value_emb=False).to(device)
-        
-    # * TF 使用的优化器
-    learn_rate = 0.
-    optimizer = torch.optim.RAdam(model.parameters(), lr=learn_rate)
-    lr_lambda = lambda step: (D ** -0.5) * min((step+1) ** -0.5, (step+1) * 50 ** -1.5) 
-    lr_scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
-    
-elif parser_args.model == 'iTransformer':
-    assert IF_LAERNABLE_EMB == True, "iTransformer 模型必须使用可学习的 emb. TODO"
-    D = 128 * 2
-    NAME = f'iTransformer_{NUM_LAYERS}L{R}R{DROP_OUT*10:.0f}dp_{NAME}'
-    from models.iTransformer import Model, Configs
-    configs = Configs()
-    configs.e_layers = NUM_LAYERS
-    configs.d_ff = configs.d_model * R
-    configs.dropout = DROP_OUT
-    
-    model = Model(configs=configs, wide_value_emb=False).to(device)
-        
-    # * TF 使用的优化器
-    learn_rate = 0.
-    optimizer = torch.optim.AdamW(model.parameters(), lr=learn_rate)
-    lr_lambda = lambda step: (D ** -0.5) * min((step+1) ** -0.5, (step+1) * 50 ** -1.5) 
-    lr_scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
-    
-elif parser_args.model == 'TimesNet':
-    assert IF_LAERNABLE_EMB == True, "TimesNet 模型必须使用可学习的 emb. TODO"
-    
-    D = 128
-    NAME = f'TimesNet_{D}D{NUM_LAYERS}L{R}R{DROP_OUT*10:.0f}dp_{NAME}'
-    from models.TimesNet import Model, Configs
-    configs = Configs()
-    configs.d_model = D
-    configs.e_layers = NUM_LAYERS
-    configs.d_ff = D * R
-    configs.dropout = DROP_OUT
-    
-    
-    model = Model(configs=configs, wide_value_emb=False).to(device)
-    
-    # 优化器
-    learn_rate = 0.001
-    optimizer = torch.optim.RAdam(model.parameters(), lr=learn_rate)
-    lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=50, gamma=0.1)
-    
-else:
-    raise ValueError('model 选择错误')
-
-# %%
-# 训练数据准备
-def make_data(d: List[List[np.ndarray]]) -> tuple[Tensor, Tensor]:
-    """生成数据集
-    Args:
-        d 数据集
-    Returns:
-        inputs = 特征
-        targets = 标签，从 0 开始
-    """
-    inputs = np.array([i[0] for i in d], dtype=np.float32)
-    targets = np.array([i[-1] for i in d], dtype=np.int64) - 1
-    
-    return torch.FloatTensor(inputs), torch.LongTensor(targets)
-
-
-# %%
-
-with parallel_backend(PARALLEL_BACKEND):
-    df_list, test_df_list = read_dfs()
-
-
-def make_loader(batch_size, hard=1.):
     with parallel_backend(PARALLEL_BACKEND):
-        if IF_MIX_TEST:
-            # 混入测试集 =====
-            test_df_split_list: List[List[pd.DataFrame]] = [split_label(i) for i in test_df_list]
-            d_train = mix_data_gen(df_list, 100, 100, MIX_N_JOBS, True, test_df_split_list)
-            d_valid = mix_data_gen(df_list, 20, 50, MIX_N_JOBS, True, test_df_split_list)
-            # 混入测试集 end =====
-        else:
-            d_train = mix_data_gen(df_list, 100, 100, MIX_N_JOBS, True)
-            d_valid = mix_data_gen(df_list, 20, 50, MIX_N_JOBS, True)
-    
-    pin_memory = device.type == 'cuda'
-    training_loader = Data.DataLoader(
-        MyDataSet(*make_data(d_train), hard=hard, f_mask=F_MASK),
-        batch_size=batch_size,
-        shuffle=True,
-        num_workers=DATALOADER_WORKERS,
-        pin_memory=pin_memory)
-    validing_loader = Data.DataLoader(
-        MyDataSet(*make_data(d_valid), hard=None),
-        batch_size=batch_size,
-        shuffle=True,
-        num_workers=DATALOADER_WORKERS,
-        pin_memory=pin_memory)
+        df_list, test_df_list = mix_module.read_dfs()
 
-    return training_loader, validing_loader
+    train_loader = None
 
-# %%
-# 测试集 ==== 后面统一测试
-test_windows = []
+    def regenerate_train_and_source_valid(epoch_idx: int):
+        with parallel_backend(PARALLEL_BACKEND):
+            d_train = mix_module.mix_data_gen(
+                df_list,
+                100,
+                100,
+                n_jobs=mix_n_jobs,
+                if_time_reshap=True,
+            )
+            d_valid_source = mix_module.mix_data_gen(
+                df_list,
+                20,
+                50,
+                n_jobs=mix_n_jobs,
+                if_time_reshap=True,
+            )
+        train_inputs, train_targets = _make_data(d_train)
+        valid_inputs, valid_targets = _make_data(d_valid_source)
 
-for test_df in test_df_list:
-    # 通过时间窗切片的方法生成数据集
-    for i in range(0, test_df.shape[0] - WINDOW_SIZE, WINDOW_SIZE):
-        # 生成一个时间窗
-        df_window = test_df.iloc[i:i+WINDOW_SIZE, :]
-        # 生成一个样本
-        m2, m3 = to_dict(df_window)
-        # 加入到测试集中
-        test_windows.append([m2, m3])
+        tr_loader = _build_loader(
+            train_inputs,
+            train_targets,
+            batch_size=args.batch_size,
+            learnable_emb=args.learnable_emb,
+            hard=args.hard * 0.01,
+            fmask=args.fmask,
+            shuffle=True,
+            num_workers=dataloader_workers,
+            pin_memory=pin_memory,
+        )
+        valid_source_loader = _build_loader(
+            valid_inputs,
+            valid_targets,
+            batch_size=args.batch_size,
+            learnable_emb=args.learnable_emb,
+            hard=None,
+            fmask=args.fmask,
+            shuffle=False,
+            num_workers=dataloader_workers,
+            pin_memory=pin_memory,
+        )
+        print(
+            f"[regen@epoch={epoch_idx}] train={len(tr_loader.dataset)} valid_source={len(valid_source_loader.dataset)}"
+        )
+        return tr_loader, valid_source_loader
 
-d_test = test_windows
-testing_loader = Data.DataLoader(MyDataSet(*make_data(d_test)), batch_size=BATCH_SIZE, shuffle=True)
-with parallel_backend(PARALLEL_BACKEND):
-    testing_loader_mini_data = target_domain_data_gen(test_df_list[2], 20, 50, n_jobs=MIX_N_JOBS)
-testing_loader_mini = Data.DataLoader(MyDataSet(*make_data(testing_loader_mini_data)), batch_size=BATCH_SIZE, shuffle=True)
+    # Fixed evaluation splits.
+    valid1_windows = _build_full_windows_from_df(mix_module, test_df_list[0]) if len(test_df_list) > 0 else []
+    valid2_windows = _build_full_windows_from_df(mix_module, test_df_list[1]) if len(test_df_list) > 1 else []
+    valid3_windows = _build_full_windows_from_df(mix_module, test_df_list[2]) if len(test_df_list) > 2 else []
 
-
-# %%
-# 释放显卡内存
-torch.cuda.empty_cache()
-
-# %%
-def criterion(outputs: torch.FloatTensor, targets: torch.FloatTensor):
-    """自定义 loss function
-    loss_1 : 模型最终输出的交叉熵损失
-    """
-    
-    # loss_1 = focal_loss(outputs.view(-1, 12), targets.view(-1), alpha=None, reduction='mean')
-    loss_1 = nn.CrossEntropyLoss()(outputs.view(-1, 12), targets.view(-1))
-    return loss_1
-
-
-
-# %%
-
-
-def epoch_test_loss(model, validing_loader, testing_loader_mini):
-    vaild_loss = 0
-    with torch.no_grad():
-        for data, target in validing_loader:
-            data = data.to(device)
-            target = target.to(device)
-            output = model(data)
-            
-            vaild_loss += criterion(output, target).item()
-    vaild_loss /= len(validing_loader)
-
-    # 注意这个 test loss mini
-    test_loss = 0
-    with torch.no_grad():
-        test_loss = 0
-        predictions = np.array([]).astype(int)
-        targets = np.array([]).astype(int)
-        for data, target in testing_loader_mini:
-            data = data.to(device)
-            target = target.to(device)
-            output = model(data)
-
-            predictions = np.append(predictions, torch.argmax(
-                output.view(-1, 12), -1).cpu().numpy())
-            targets = np.append(targets, target.view(-1).cpu().numpy())
-
-            test_loss += criterion(output, target).item()
-
-        test_loss /= len(testing_loader_mini)
-    return vaild_loss, test_loss, accuracy_score(predictions, targets)
-
-
-# %%
-
-loss_record = {"train": [], "vaild": [], "test": [], "acc": []}
-
-epoch_start = 0 # 这里可以直接加载接着训练
-
-# epoch_start = epoch
-# epoch_start, loss_record = load_checkpoint(model, f'./saved_models/{NAME}_cp-{epoch_start}.pth', None, device)
-# epoch_start, loss_record = load_checkpoint(model, f'saved_models/TCN_51KS5_128D24L2R0dp_PosAll80Hr1R_MT_cp-449.pth', None, device)
-# epoch_start, loss_record = load_checkpoint(model, f'saved_models/TCN_51KS5_128D24L2R0dp_2lr_PosAll75Hr1R_MT_mloss_0.129_cp-822.pth', None, device)
-# epoch_start, loss_record = load_checkpoint(model, f'saved_models/TCN_linear_mask_128D24L2R_POS_ALL_MT_mloss_0.17166166976094246_cp-295.pth', None, device)
-# _, _ = load_checkpoint(model, f'./saved_models/ModernTCN_DC_modmix_cp-221.pth')
-
-# lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, 25)
-
-# test_loss_min = .3 if IF_MIX_TEST else .5
-test_loss_min = 2.
-# training_loader, validing_loader = make_loader(BATCH_SIZE)
-print("参数量：", sum(p.numel() for p in model.parameters() if p.requires_grad), end=' ')
-print(NAME, "start train:", epoch_start)
-
-# %%
-
-# 自动、混合精度
-from torch.cuda.amp import autocast, GradScaler
-scaler = GradScaler()
-
-model.to(device)
-model.train()
-
-l = tqdm(range(epoch_start, epoch_start + MAX_TRAIN_EPOCH))
-for epoch in l:  # 在数据集上循环多次
-    running_loss = 0.0
-    # 重生成数据集
-    if epoch % RE_GEN_DATA_EPOCH == 0:
-        # training_loader, validing_loader = make_loader(BATCH_SIZE, hard=min(epoch / 100, 0.8))
-        training_loader, validing_loader = make_loader(BATCH_SIZE, hard=HARD_RATIO * 0.01)
-        
-
-    # 先测试一下
-    model.eval()
-    v, t, a = epoch_test_loss(model, validing_loader, testing_loader_mini)
-    loss_record["vaild"].append(v)
-    loss_record["test"].append(t)
-    loss_record["acc"].append(a)
-    plot_loss(loss_record, f'{NAME}_{now}')
-    
-    
-    # 保存最小的 test loss 模型
-    if test_loss_min > loss_record["test"][-1]:
-        test_loss_min = loss_record["test"][-1]
-        print(f'Epoch {epoch} test loss min {test_loss_min}, acc {loss_record["acc"][-1]}')
-        # save_checkpoint(epoch, loss_record, model, optimizer, f'./saved_models/{NAME}_mloss_{test_loss_min:.3f}_cp-{epoch-1}.pth')
-        save_checkpoint(epoch, loss_record, model, optimizer, f'./saved_models/{NAME}_{now}_mloss.pth')
-        # plot_loss(loss_record, f'{NAME}_{now}_mloss')
-
-        
-    model.train()
-    for i, data in enumerate(training_loader):
-        # 获取输入；数据是 [输入、标签] 的列表
-        inputs, labels = data[0].to(device), data[-1].to(device)
-
-
-        # 将参数梯度归零
-        optimizer.zero_grad()
-
-        with autocast():
-            # forward + backward + optimize
-            outputs = model(inputs)
-            # 计算最后维度的交叉熵损失然后平均
-            loss = criterion(outputs, labels)
-            
-        scaler.scale(loss).backward()
-        scaler.step(optimizer)
-        scaler.update()
-
-        # loss.backward()
-        # optimizer.step()
-
-        running_loss += loss.item()
-        l.set_description("E%d, loss=%.3f, vaild=%.3f, test=%.3f, acc=%.2f" %
-                          (epoch + 1, loss.item(), loss_record["vaild"][-1], loss_record["test"][-1], loss_record["acc"][-1]))
-        
-    # if epoch < 300:
-    lr_scheduler.step()
-        
-        
-    loss_record["train"].append(running_loss / len(training_loader))
-    
-    if epoch % 50 == 49:
-        save_checkpoint(epoch, loss_record, model, optimizer, f'./saved_models/{NAME}_{now}.pth')
-
-print('Finished Training')
-save_checkpoint(epoch, loss_record, model, optimizer, f'./saved_models/{NAME}_{now}_cp-{epoch}.pth')
-
-
-# %%
-plot_loss(loss_record, f'{NAME}_{now}')
-
-
-print(f'learn_rate={learn_rate} batch_size={BATCH_SIZE}')
-print("训练集样本数：", len(training_loader.dataset), "验证集样本数：", len(validing_loader.dataset))
-print("训练集批次数：", len(training_loader), "验证集批次数：", len(validing_loader))
-print("训练集损失：", loss_record["train"][-1], "验证集损失：", loss_record["vaild"][-1], "测试集损失：", loss_record["test"][-1])
-print("模型参数量：", sum(p.numel() for p in model.parameters() if p.requires_grad))
-print("模型信息：", model)
-# print('step lr last = 2e-4 cosin')
-print("优化器信息：", optimizer)
-
-# %%
-# model=ModernTCN_DC(input_channels,seq_length,n_classes, D=D,P=P, S=S,kernel_size=kernel_size,num_layers=num_layers)
-# model.to(device)
-#
-# 优先加载最优 mloss；若不存在则回退到最终 cp；再不行就沿用当前内存中的模型参数
-mloss_path = f'./saved_models/{NAME}_{now}_mloss.pth'
-final_cp_path = f'./saved_models/{NAME}_{now}_cp-{epoch}.pth'
-load_path = None
-if os.path.exists(mloss_path):
-    load_path = mloss_path
-elif os.path.exists(final_cp_path):
-    load_path = final_cp_path
-    print(f'[warn] mloss checkpoint not found, fallback to final checkpoint: {final_cp_path}')
-else:
-    print(f'[warn] no checkpoint found for eval, using in-memory model weights.')
-
-if load_path:
-    checkpoint = torch.load(load_path)
-    #model = torch.load('./saved_models/tf_ModernTCN_DC_1000_cp-20.pth')
-    model.load_state_dict(checkpoint['model_state_dict'])
-model.to(device)
-model.eval()
-
-with torch.no_grad():
     with parallel_backend(PARALLEL_BACKEND):
-        target_eval_data = target_domain_data_gen(test_df_list[2], 10, 100, n_jobs=MIX_N_JOBS)
-    for l in [validing_loader, 
-              testing_loader, 
-                # Data.DataLoader(MyDataSet(*make_data(target_domain_data_gen(test_df_list[0], 10, 100))), batch_size=BATCH_SIZE, shuffle=True),
-                # Data.DataLoader(MyDataSet(*make_data(target_domain_data_gen(test_df_list[1], 10, 100))), batch_size=BATCH_SIZE, shuffle=True),
-                Data.DataLoader(MyDataSet(*make_data(target_eval_data)), batch_size=BATCH_SIZE, shuffle=True)
-              ]:
-        loss = 0
-        predictions = np.array([]).astype(int)
-        targets = np.array([]).astype(int)
-        for data, target in tqdm(l):
-            data = data.to(device)
-            target = target.to(device)
-            output = model(data)
+        targetmini_windows = (
+            mix_module.target_domain_data_gen(
+                test_df_list[2],
+                args.targetmini_size1,
+                args.targetmini_size2,
+                n_jobs=mix_n_jobs,
+            )
+            if len(test_df_list) > 2
+            else []
+        )
 
-            # 计算预测值
-            predictions = np.append(predictions, torch.argmax(
-                output.view(-1, 12), -1).cpu().numpy())
+    valid_loaders = {}
+    for split, windows in [
+        ("valid1", valid1_windows),
+        ("valid2", valid2_windows),
+        ("valid3", valid3_windows),
+        ("targetmini", targetmini_windows),
+    ]:
+        inp, tgt = _make_data(windows)
+        if inp.shape[0] <= 0:
+            print(f"[{split}] empty split")
+            valid_loaders[split] = None
+            continue
+        valid_loaders[split] = _build_loader(
+            inp,
+            tgt,
+            batch_size=args.batch_size,
+            learnable_emb=args.learnable_emb,
+            hard=None,
+            fmask=args.fmask,
+            shuffle=False,
+            num_workers=dataloader_workers,
+            pin_memory=pin_memory,
+        )
+        print(f"[{split}] windows={len(valid_loaders[split].dataset)}")
 
-            targets = np.append(targets, target.view(-1).cpu().numpy())
+    if valid_loaders["valid3"] is None:
+        raise RuntimeError("valid3 split is required for model selection, but no valid3 windows were generated")
 
-            loss += criterion(output, target).item()
+    os.makedirs("saved_models", exist_ok=True)
+    os.makedirs("logs", exist_ok=True)
 
-        loss /= len(l)
+    best_ckpt_path = f"saved_models/{name}_{now}_best_valid3f1.pth"
+    final_ckpt_path = f"saved_models/{name}_{now}_final.pth"
+    history_path = f"logs/{name}_history.json"
+    report_path = f"logs/{name}_final_report.json"
 
-        confusion_matrix(predictions, targets, f'{NAME}_{now}_mloss{loss:.3}')
-        print(f'Average loss: {loss}')
+    history: Dict[str, List[Dict[str, float]]] = {
+        "train": [],
+        "valid1": [],
+        "valid2": [],
+        "valid3": [],
+    }
+
+    best_valid3_macro_f1 = -1.0
+    best_epoch = -1
+
+    loop = tqdm(range(args.max_epoch), ncols=120)
+    for epoch in loop:
+        if (epoch % args.rg == 0) or (train_loader is None):
+            train_loader, valid_source_loader = regenerate_train_and_source_valid(epoch)
+
+        model.train()
+        train_losses = []
+        for x, y in train_loader:
+            x = x.to(device)
+            y = y.to(device)
+            optimizer.zero_grad(set_to_none=True)
+            with torch.cuda.amp.autocast(enabled=amp_enabled, dtype=amp_dtype):
+                logits = model(x)
+                loss = criterion(logits, y)
+            if use_grad_scaler:
+                scaler.scale(loss).backward()
+                scaler.step(optimizer)
+                scaler.update()
+            else:
+                loss.backward()
+                optimizer.step()
+            train_losses.append(float(loss.item()))
+
+        lr_scheduler.step()
+
+        valid_source_metrics = evaluate_split(
+            model=model,
+            loader=valid_source_loader,
+            device=device,
+            amp_enabled=amp_enabled,
+            amp_dtype=amp_dtype,
+        )
+        artifact_due = ((epoch + 1) % args.artifact_every) == 0
+        eval_stats: Dict[str, Dict[str, float]] = {}
+        valid3_preds = np.array([], dtype=np.int64)
+        valid3_tgts = np.array([], dtype=np.int64)
+        for split in ("valid1", "valid2", "valid3"):
+            loader = valid_loaders[split]
+            if split == "valid3" and artifact_due:
+                metrics, p, t = evaluate_split(
+                    model=model,
+                    loader=loader,
+                    device=device,
+                    amp_enabled=amp_enabled,
+                    amp_dtype=amp_dtype,
+                    return_arrays=True,
+                )
+                eval_stats[split] = metrics
+                valid3_preds = p
+                valid3_tgts = t
+            else:
+                eval_stats[split] = evaluate_split(
+                    model=model,
+                    loader=loader,
+                    device=device,
+                    amp_enabled=amp_enabled,
+                    amp_dtype=amp_dtype,
+                )
+
+        train_loss = float(np.mean(train_losses)) if train_losses else 0.0
+        history["train"].append(
+            {
+                "epoch": epoch + 1,
+                "loss": train_loss,
+                "ce": train_loss,
+                "cons": 0.0,
+                "g_mean_clean": None,
+                "g_mean_masked": None,
+                "g_mean_corrupted": None,
+                "masked_ratio": None,
+                "corrupted_ratio": None,
+                "valid_source_loss": float(valid_source_metrics["loss"]),
+            }
+        )
+        for split in ("valid1", "valid2", "valid3"):
+            history[split].append({"epoch": epoch + 1, **eval_stats[split]})
+
+        if eval_stats["valid3"]["macro_f1"] > best_valid3_macro_f1:
+            best_valid3_macro_f1 = eval_stats["valid3"]["macro_f1"]
+            best_epoch = epoch + 1
+            save_checkpoint(
+                epoch,
+                history,
+                model,
+                optimizer,
+                best_ckpt_path,
+            )
+
+        if artifact_due:
+            _save_confusion_figure(
+                preds=valid3_preds,
+                tgts=valid3_tgts,
+                fig_path=f"saved_figs/{name}_valid3_ep{epoch + 1}.png",
+                title=f"{name} valid3 confusion @ epoch {epoch + 1}",
+            )
+            _save_curve_figure(
+                history=history,
+                fig_path=f"saved_figs/{name}_curves_ep{epoch + 1}.png",
+                title=f"{name} curves @ epoch {epoch + 1}",
+            )
+
+        loop.set_description(
+            " ".join(
+                [
+                    f"E{epoch + 1}",
+                    f"train={train_loss:.4f}",
+                    f"v3_acc={eval_stats['valid3']['acc']:.4f}",
+                    f"v3_f1={eval_stats['valid3']['macro_f1']:.4f}",
+                    f"v3_wf1={eval_stats['valid3']['weighted_f1']:.4f}",
+                    f"v3_loss={eval_stats['valid3']['loss']:.4f}",
+                ]
+            )
+        )
+
+        if epoch % 50 == 49:
+            save_checkpoint(
+                epoch,
+                history,
+                model,
+                optimizer,
+                f"saved_models/{name}_{now}_cp-{epoch}.pth",
+            )
+
+    save_checkpoint(
+        args.max_epoch - 1,
+        history,
+        model,
+        optimizer,
+        final_ckpt_path,
+    )
+    _save_curve_figure(
+        history=history,
+        fig_path=f"saved_figs/{name}_curves_final.png",
+        title=f"{name} curves final",
+    )
+
+    with open(history_path, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "name": name,
+                "best_valid3_macro_f1": best_valid3_macro_f1,
+                "best_epoch": best_epoch,
+                "history": history,
+                "config": vars(args),
+                "artifact_every": args.artifact_every,
+                "g_logs": {"available": False},
+            },
+            f,
+            ensure_ascii=False,
+            indent=2,
+        )
+
+    # Final report uses best(valid3) checkpoint and includes targetmini only here.
+    if os.path.exists(best_ckpt_path):
+        checkpoint = torch.load(best_ckpt_path, map_location=device)
+        model.load_state_dict(checkpoint["model_state_dict"])
+
+    final_report: Dict[str, Dict[str, float]] = {}
+    final_pred_cache: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+    for split in ["valid1", "valid2", "valid3", "targetmini"]:
+        loader = valid_loaders.get(split)
+        if loader is None:
+            final_report[split] = {"missing": 1.0}
+            continue
+        metrics, p, t = evaluate_split(
+            model=model,
+            loader=loader,
+            device=device,
+            amp_enabled=amp_enabled,
+            amp_dtype=amp_dtype,
+            return_arrays=True,
+        )
+        final_report[split] = metrics
+        final_pred_cache[split] = (p, t)
+
+    for split in ["valid1", "valid2", "valid3", "targetmini"]:
+        if split not in final_pred_cache:
+            continue
+        p, t = final_pred_cache[split]
+        _save_confusion_figure(
+            preds=p,
+            tgts=t,
+            fig_path=f"saved_figs/{name}_best_{split}.png",
+            title=f"{name} best(valid3) {split} confusion",
+        )
+
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "name": name,
+                "selected_by": "valid3_macro_f1",
+                "best_epoch": best_epoch,
+                "best_valid3_macro_f1": best_valid3_macro_f1,
+                "targetmini_final_only": True,
+                "artifact_every": args.artifact_every,
+                "final_report": final_report,
+                "g_logs": {"train_last": history["train"][-1] if history["train"] else {}},
+            },
+            f,
+            ensure_ascii=False,
+            indent=2,
+        )
+
+    print("baseline training finished")
+    print(f"best selected by valid3 macro-f1: {best_valid3_macro_f1:.4f} @ epoch {best_epoch}")
+    for split in ["valid1", "valid2", "valid3", "targetmini"]:
+        m = final_report[split]
+        if "missing" in m:
+            print(f"[{split}] missing")
+            continue
+        print(
+            f"[{split}] loss={m['loss']:.4f} acc={m['acc']:.4f} "
+            f"macro_f1={m['macro_f1']:.4f} weighted_f1={m['weighted_f1']:.4f}"
+        )
+    print(f"history saved: {history_path}")
+    print(f"final report: {report_path}")
 
 
-
-# %%
-# 释放显卡内存
-torch.cuda.empty_cache()
+if __name__ == "__main__":
+    main()
