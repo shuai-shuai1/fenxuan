@@ -1,0 +1,5 @@
+CUDA Available:  True use: cuda:0
+set all seed: 3407
+并行读取数据集中... 读取数据集 end
+参数量： 9199116 TCN_51KS5_128D24L2R5dp_PosAll80Hrr10R start train: 0
+  0%|          | 0/100 [00:00<?, ?it/s]

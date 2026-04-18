@@ -1,0 +1,26 @@
+# Python cache and virtualenvs
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Local environment files
+.env
+.env.*
+
+# Large local datasets and generated artifacts
+训练数据集/
+验证数据集/
+twostage/artifacts/
+twostage/artifacts_backup_*/
+*.pth
+*.pt
+*.zip
