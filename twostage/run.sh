@@ -8,6 +8,10 @@ PYTHON_BIN="${PYTHON_BIN:-python3}"
 CUDA_ID="${CUDA_ID:-0}"
 BATCH_SIZE="${BATCH_SIZE:-40}"
 LR="${LR:--1}"
+LR_SCHEDULER_MODE="${LR_SCHEDULER_MODE:-fixed}"
+LR_STEP_SIZE="${LR_STEP_SIZE:-50}"
+LR_MILESTONES="${LR_MILESTONES:-}"
+LR_GAMMA="${LR_GAMMA:-0.5}"
 NUM_WORKERS="${NUM_WORKERS:-4}"
 NUM_LAYERS="${NUM_LAYERS:-24}"
 RATIO="${RATIO:-2}"
@@ -123,6 +127,7 @@ echo "[twostage] start: $(date '+%F %T')" | tee -a "$LOG_FILE"
 echo "[twostage] log: $LOG_FILE" | tee -a "$LOG_FILE"
 echo "[twostage] use_attention: $USE_ATTENTION" | tee -a "$LOG_FILE"
 echo "[twostage] batch_size: $BATCH_SIZE lr: $LR amp: $AMP grad_clip: $GRAD_CLIP nonfinite_policy: $NONFINITE_POLICY strict_stage1_gate: $STRICT_STAGE1_GATE use_valid_for_prior_fit: $USE_VALID_FOR_PRIOR_FIT use_valid_for_robust_stats: $USE_VALID_FOR_ROBUST_STATS" | tee -a "$LOG_FILE"
+echo "[twostage] lr_scheduler: mode=$LR_SCHEDULER_MODE step_size=$LR_STEP_SIZE milestones=${LR_MILESTONES:-<none>} gamma=$LR_GAMMA" | tee -a "$LOG_FILE"
 echo "[twostage] stage1: prior_autotune: $PRIOR_AUTOTUNE prior_calibrate: $PRIOR_CALIBRATE prior_tune_use_target: $PRIOR_TUNE_USE_TARGET prior_tune_use_testing_loader: $PRIOR_TUNE_USE_TESTING_LOADER weakzone_ref_target: $USE_TARGET_FOR_WEAKZONE_REF train_rounds: $TRAIN_ROUNDS valid_rounds: $VALID_ROUNDS data_build_backend: $DATA_BUILD_BACKEND stage1_feat_backend: $STAGE1_FEAT_BACKEND data_n_jobs: $DATA_N_JOBS umap_seeded: $UMAP_SEEDED umap_n_jobs: $UMAP_N_JOBS hdbscan_core_dist_n_jobs: $HDBSCAN_CORE_DIST_N_JOBS" | tee -a "$LOG_FILE"
 echo "[twostage] train_pool_count: $TRAIN_POOL_COUNT train_pool_seed_stride: $TRAIN_POOL_SEED_STRIDE pool_cycle_epochs: $POOL_CYCLE_EPOCHS pool_warmup_epochs: $POOL_WARMUP_EPOCHS" | tee -a "$LOG_FILE"
 echo "[twostage] gate_bias_init: $GATE_BIAS_INIT gate_attn_bias_init: $GATE_ATTN_BIAS_INIT quality_floor: $QUALITY_FLOOR quality_conf_weight: $QUALITY_CONF_WEIGHT quality_margin_weight: $QUALITY_MARGIN_WEIGHT prior_suppress_floor: $PRIOR_SUPPRESS_FLOOR attn_suppress_floor: $ATTN_SUPPRESS_FLOOR g_attn_floor: $G_ATTN_FLOOR" | tee -a "$LOG_FILE"
@@ -213,6 +218,10 @@ run_py_with_alloc_conf train.py \
   --cuda "$CUDA_ID" \
   --batch_size "$BATCH_SIZE" \
   --lr "$LR" \
+  --lr_scheduler_mode "$LR_SCHEDULER_MODE" \
+  --lr_step_size "$LR_STEP_SIZE" \
+  --lr_milestones "$LR_MILESTONES" \
+  --lr_gamma "$LR_GAMMA" \
   --num_workers "$NUM_WORKERS" \
   --num_layers "$NUM_LAYERS" \
   --ratio "$RATIO" \

@@ -40,6 +40,18 @@ def planned_step_decay_epochs(max_epoch: int, step_size: int) -> List[int]:
     return [int(e) for e in range(int(step_size), int(max_epoch) + 1, int(step_size))]
 
 
+def parse_lr_milestones(raw: str) -> List[int]:
+    if raw is None:
+        return []
+    milestones: List[int] = []
+    for tok in str(raw).split(","):
+        t = tok.strip()
+        if not t:
+            continue
+        milestones.append(int(t))
+    return sorted({m for m in milestones if m > 0})
+
+
 def _setup_train_logger(paths, args):
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     log_path = paths.logs_dir / f"two_stage_train_{ts}.log"
@@ -476,6 +488,12 @@ def main() -> None:
         help="StepLR step_size mode: fixed uses lr_step_size directly; scaled keeps legacy batch-size scaling",
     )
     parser.add_argument("--lr_step_size", type=int, default=50)
+    parser.add_argument(
+        "--lr_milestones",
+        type=str,
+        default="",
+        help="optional comma-separated 1-based LR decay epochs; when set, overrides StepLR with MultiStepLR",
+    )
     parser.add_argument("--lr_gamma", type=float, default=0.5)
     parser.add_argument("--num_workers", type=int, default=0)
     parser.add_argument("--num_layers", type=int, default=24)
@@ -773,24 +791,40 @@ def main() -> None:
             )
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=learn_rate)
-    if str(args.lr_scheduler_mode) == "scaled":
-        step_size = scaled_lr_step(base_step=int(args.lr_step_size), batch_size=args.batch_size)
-    else:
-        step_size = max(1, int(args.lr_step_size))
     lr_gamma = float(args.lr_gamma)
-    lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=lr_gamma)
-    decay_epochs = planned_step_decay_epochs(max_epoch=int(args.max_epoch), step_size=step_size)
+    step_size: Optional[int] = None
+    lr_milestones = parse_lr_milestones(args.lr_milestones)
+    if lr_milestones:
+        lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(
+            optimizer,
+            milestones=lr_milestones,
+            gamma=lr_gamma,
+        )
+        decay_epochs = [int(e) for e in lr_milestones if int(e) <= int(args.max_epoch)]
+        scheduler_meta = {
+            "type": "MultiStepLR",
+            "mode": str(args.lr_scheduler_mode),
+            "milestones": [int(e) for e in lr_milestones],
+            "gamma": float(lr_gamma),
+            "decay_epochs_1based": decay_epochs,
+        }
+    else:
+        if str(args.lr_scheduler_mode) == "scaled":
+            step_size = scaled_lr_step(base_step=int(args.lr_step_size), batch_size=args.batch_size)
+        else:
+            step_size = max(1, int(args.lr_step_size))
+        lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=lr_gamma)
+        decay_epochs = planned_step_decay_epochs(max_epoch=int(args.max_epoch), step_size=step_size)
+        scheduler_meta = {
+            "type": "StepLR",
+            "mode": str(args.lr_scheduler_mode),
+            "step_size": int(step_size),
+            "gamma": float(lr_gamma),
+            "decay_epochs_1based": decay_epochs,
+        }
     log(
         "lr_scheduler: "
-        + str(
-            {
-                "type": "StepLR",
-                "mode": str(args.lr_scheduler_mode),
-                "step_size": int(step_size),
-                "gamma": float(lr_gamma),
-                "decay_epochs_1based": decay_epochs,
-            }
-        )
+        + str(scheduler_meta)
     )
     scaler = GradScaler(enabled=amp_enabled)
 
@@ -1386,11 +1420,7 @@ def main() -> None:
         "use_attention": bool(args.use_attention),
         "learn_rate": float(learn_rate),
         "scheduler": {
-            "type": "StepLR",
-            "mode": str(args.lr_scheduler_mode),
-            "step_size": int(step_size),
-            "gamma": float(lr_gamma),
-            "decay_epochs_1based": decay_epochs,
+            **scheduler_meta,
         },
         "label_smoothing": float(args.label_smoothing),
         "anchor_loss_weight": float(args.anchor_loss_weight),

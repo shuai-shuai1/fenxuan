@@ -7,6 +7,8 @@ import torch
 from torch import nn, Tensor
 import torch.utils.data as Data
 import os
+import hashlib
+import subprocess
 from pathlib import Path
 
 # %matplotlib widget
@@ -72,6 +74,43 @@ def resolve_data_root(data_root: str) -> Path:
     else:
         root = root.resolve()
     return root
+
+
+def get_script_fingerprint(file_path: Path) -> str:
+    file_bytes = file_path.read_bytes()
+    file_sha = hashlib.sha256(file_bytes).hexdigest()[:12]
+    try:
+        git_sha = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=file_path.parent,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+    except Exception:
+        git_sha = "nogit"
+    return f"file:{file_sha}|git:{git_sha}"
+
+
+def get_current_lr(optimizer: torch.optim.Optimizer) -> float:
+    return float(optimizer.param_groups[0]["lr"])
+
+
+def ensure_finite_tensor(x: torch.Tensor, name: str, epoch: int, batch_idx: int, lr: float):
+    if not torch.isfinite(x).all():
+        raise RuntimeError(
+            f"[NonFinite] {name} has non-finite values at epoch={epoch}, batch={batch_idx}, lr={lr:.6g}"
+        )
+
+
+def ensure_finite_grads(model: nn.Module, epoch: int, batch_idx: int, lr: float):
+    for pname, param in model.named_parameters():
+        if param.grad is None:
+            continue
+        if not torch.isfinite(param.grad).all():
+            raise RuntimeError(
+                f"[NonFinite] grad({pname}) has non-finite values at epoch={epoch}, batch={batch_idx}, lr={lr:.6g}"
+            )
+
 
 use_cuda = True
 device = torch.device(f"cuda:{parser_args.cuda}" if (
@@ -192,6 +231,7 @@ if parser_args.model == 'modernTCN':
     # < 300 e 0.000125
     step_size = scaled_lr_step(base_step=50, batch_size=BATCH_SIZE)
     lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=0.5)
+    scheduler_step_mode = 'per-epoch'
 
 
 elif parser_args.model == 'Transformer':
@@ -222,11 +262,15 @@ elif parser_args.model == 'Transformer':
         model = Model(configs=configs, wide_value_emb=False).to(device)
         
     # * TF 使用的优化器
-    learn_rate = 0.
-    optimizer = torch.optim.RAdam(model.parameters(), lr=learn_rate)
-    warmup_steps = scaled_warmup_steps(base_warmup_steps=50, batch_size=BATCH_SIZE)
-    lr_lambda = lambda step: (D ** -0.5) * min((step+1) ** -0.5, (step+1) * warmup_steps ** -1.5) 
-    lr_scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+    base_transformer_lr = 2e-4
+    learn_rate = base_transformer_lr * (BATCH_SIZE / BASE_BATCH_SIZE)
+    learn_rate = max(5e-5, learn_rate)
+    if learn_rate >= 1e-2:
+        raise ValueError(f"Unsafe Transformer learn_rate={learn_rate}. Refuse to run.")
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learn_rate, betas=(0.9, 0.98), weight_decay=1e-2)
+    step_size = scaled_lr_step(base_step=50, batch_size=BATCH_SIZE)
+    lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=0.5)
+    scheduler_step_mode = 'per-epoch'
     
 elif parser_args.model == 'iTransformer':
     assert IF_LAERNABLE_EMB == True, "iTransformer 模型必须使用可学习的 emb. TODO"
@@ -246,6 +290,7 @@ elif parser_args.model == 'iTransformer':
     warmup_steps = scaled_warmup_steps(base_warmup_steps=50, batch_size=BATCH_SIZE)
     lr_lambda = lambda step: (D ** -0.5) * min((step+1) ** -0.5, (step+1) * warmup_steps ** -1.5) 
     lr_scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+    scheduler_step_mode = 'per-epoch'
     
 elif parser_args.model == 'TimesNet':
     assert IF_LAERNABLE_EMB == True, "TimesNet 模型必须使用可学习的 emb. TODO"
@@ -267,9 +312,22 @@ elif parser_args.model == 'TimesNet':
     optimizer = torch.optim.RAdam(model.parameters(), lr=learn_rate)
     step_size = scaled_lr_step(base_step=50, batch_size=BATCH_SIZE)
     lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=step_size, gamma=0.1)
+    scheduler_step_mode = 'per-epoch'
     
 else:
     raise ValueError('model 选择错误')
+
+script_fp = get_script_fingerprint(Path(__file__).resolve())
+optimizer_name = optimizer.__class__.__name__
+scheduler_name = lr_scheduler.__class__.__name__
+use_amp = parser_args.model != 'Transformer'
+max_grad_norm = 1.0 if parser_args.model == 'Transformer' else None
+print(
+    f"[RunMeta] model={parser_args.model} learn_rate={learn_rate:.8g} "
+    f"optimizer={optimizer_name} scheduler={scheduler_name} "
+    f"scheduler_step_mode={scheduler_step_mode} use_amp={use_amp} "
+    f"max_grad_norm={max_grad_norm} script_fp={script_fp}"
+)
 
 # %%
 # 训练数据准备
@@ -357,12 +415,16 @@ def criterion(outputs: torch.FloatTensor, targets: torch.FloatTensor):
 def epoch_test_loss(model, validing_loader, testing_loader_mini):
     vaild_loss = 0
     with torch.no_grad():
-        for data, target in validing_loader:
+        for batch_idx, (data, target) in enumerate(validing_loader):
             data = data.to(device)
             target = target.to(device)
+            ensure_finite_tensor(data, "eval_valid_inputs", -1, batch_idx, get_current_lr(optimizer))
             output = model(data)
+            ensure_finite_tensor(output, "eval_valid_outputs", -1, batch_idx, get_current_lr(optimizer))
             
-            vaild_loss += criterion(output, target).item()
+            loss_val = criterion(output, target)
+            ensure_finite_tensor(loss_val.detach(), "eval_valid_loss", -1, batch_idx, get_current_lr(optimizer))
+            vaild_loss += loss_val.item()
     vaild_loss /= len(validing_loader)
 
     # 注意这个 test loss mini
@@ -371,16 +433,20 @@ def epoch_test_loss(model, validing_loader, testing_loader_mini):
         test_loss = 0
         predictions = np.array([]).astype(int)
         targets = np.array([]).astype(int)
-        for data, target in testing_loader_mini:
+        for batch_idx, (data, target) in enumerate(testing_loader_mini):
             data = data.to(device)
             target = target.to(device)
+            ensure_finite_tensor(data, "eval_testmini_inputs", -1, batch_idx, get_current_lr(optimizer))
             output = model(data)
+            ensure_finite_tensor(output, "eval_testmini_outputs", -1, batch_idx, get_current_lr(optimizer))
 
             predictions = np.append(predictions, torch.argmax(
                 output.view(-1, 12), -1).cpu().numpy())
             targets = np.append(targets, target.view(-1).cpu().numpy())
 
-            test_loss += criterion(output, target).item()
+            loss_val = criterion(output, target)
+            ensure_finite_tensor(loss_val.detach(), "eval_testmini_loss", -1, batch_idx, get_current_lr(optimizer))
+            test_loss += loss_val.item()
 
         test_loss /= len(testing_loader_mini)
     return vaild_loss, test_loss, accuracy_score(predictions, targets)
@@ -402,7 +468,8 @@ epoch_start = 0 # 这里可以直接加载接着训练
 # lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, 25)
 
 # test_loss_min = .3 if IF_MIX_TEST else .5
-test_loss_min = 2.
+test_loss_min = float('inf')
+best_ckpt_path = f'./saved_models/{NAME}_{now}_mloss.pth'
 # training_loader, validing_loader = make_loader(BATCH_SIZE)
 print("参数量：", sum(p.numel() for p in model.parameters() if p.requires_grad), end=' ')
 print(NAME, "start train:", epoch_start)
@@ -411,7 +478,7 @@ print(NAME, "start train:", epoch_start)
 
 # 自动、混合精度
 from torch.cuda.amp import autocast, GradScaler
-scaler = GradScaler()
+scaler = GradScaler(enabled=use_amp)
 
 model.to(device)
 model.train()
@@ -435,35 +502,49 @@ for epoch in l:  # 在数据集上循环多次
     
     
     # 保存最小的 test loss 模型
-    if test_loss_min > loss_record["test"][-1]:
-        test_loss_min = loss_record["test"][-1]
+    current_test_loss = float(loss_record["test"][-1])
+    if np.isfinite(current_test_loss) and test_loss_min > current_test_loss:
+        test_loss_min = current_test_loss
         print(f'Epoch {epoch} test loss min {test_loss_min}, acc {loss_record["acc"][-1]}')
         # save_checkpoint(epoch, loss_record, model, optimizer, f'./saved_models/{NAME}_mloss_{test_loss_min:.3f}_cp-{epoch-1}.pth')
-        save_checkpoint(epoch, loss_record, model, optimizer, f'./saved_models/{NAME}_{now}_mloss.pth')
+        save_checkpoint(epoch, loss_record, model, optimizer, best_ckpt_path)
         # plot_loss(loss_record, f'{NAME}_{now}_mloss')
+    elif not np.isfinite(current_test_loss):
+        print(f"[Warning] non-finite testing_loader_mini loss at epoch={epoch}, skip best-checkpoint update.")
 
         
     model.train()
     for i, data in enumerate(training_loader):
         # 获取输入；数据是 [输入、标签] 的列表
         inputs, labels = data[0].to(device), data[-1].to(device)
+        ensure_finite_tensor(inputs, "train_inputs", epoch, i, get_current_lr(optimizer))
 
 
         # 将参数梯度归零
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
 
-        with autocast():
+        with autocast(enabled=use_amp):
             # forward + backward + optimize
             outputs = model(inputs)
+            ensure_finite_tensor(outputs, "train_outputs", epoch, i, get_current_lr(optimizer))
             # 计算最后维度的交叉熵损失然后平均
             loss = criterion(outputs, labels)
-            
-        scaler.scale(loss).backward()
-        scaler.step(optimizer)
-        scaler.update()
+            ensure_finite_tensor(loss.detach(), "train_loss", epoch, i, get_current_lr(optimizer))
 
-        # loss.backward()
-        # optimizer.step()
+        if use_amp:
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            ensure_finite_grads(model, epoch, i, get_current_lr(optimizer))
+            if max_grad_norm is not None:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
+            scaler.step(optimizer)
+            scaler.update()
+        else:
+            loss.backward()
+            ensure_finite_grads(model, epoch, i, get_current_lr(optimizer))
+            if max_grad_norm is not None:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
+            optimizer.step()
 
         running_loss += loss.item()
         l.set_description("E%d, loss=%.3f, vaild=%.3f, test=%.3f, acc=%.2f" %
@@ -479,7 +560,8 @@ for epoch in l:  # 在数据集上循环多次
         save_checkpoint(epoch, loss_record, model, optimizer, f'./saved_models/{NAME}_{now}.pth')
 
 print('Finished Training')
-save_checkpoint(epoch, loss_record, model, optimizer, f'./saved_models/{NAME}_{now}_cp-{epoch}.pth')
+final_ckpt_path = f'./saved_models/{NAME}_{now}_cp-{epoch}.pth'
+save_checkpoint(epoch, loss_record, model, optimizer, final_ckpt_path)
 
 
 # %%
@@ -499,14 +581,13 @@ print("优化器信息：", optimizer)
 # model=ModernTCN_DC(input_channels,seq_length,n_classes, D=D,P=P, S=S,kernel_size=kernel_size,num_layers=num_layers)
 # model.to(device)
 #
-best_ckpt_path = f'./saved_models/{NAME}_{now}_mloss.pth'
-fallback_ckpt_path = f'./saved_models/{NAME}_{now}_cp-{epoch}.pth'
 if os.path.exists(best_ckpt_path):
     checkpoint_path = best_ckpt_path
 else:
-    checkpoint_path = fallback_ckpt_path
-    print(f"[Warning] best checkpoint not found: {best_ckpt_path}")
-    print(f"[Warning] fallback to latest checkpoint: {fallback_ckpt_path}")
+    raise RuntimeError(
+        f"best checkpoint not found: {best_ckpt_path}. "
+        "This run is invalid (best metric was never updated with finite value)."
+    )
 
 checkpoint = torch.load(checkpoint_path)
 #model = torch.load('./saved_models/tf_ModernTCN_DC_1000_cp-20.pth')
@@ -515,25 +596,30 @@ model.to(device)
 model.eval()
 
 with torch.no_grad():
-    for l in [validing_loader, 
-              testing_loader, 
-                # Data.DataLoader(MyDataSet(*make_data(target_domain_data_gen(test_df_list[0], 10, 100))), batch_size=BATCH_SIZE, shuffle=True),
-                # Data.DataLoader(MyDataSet(*make_data(target_domain_data_gen(test_df_list[1], 10, 100))), batch_size=BATCH_SIZE, shuffle=True),
-                Data.DataLoader(
-                    MyDataSet(*make_data(target_domain_data_gen(test_df_list[2], 10, 100))),
-                    batch_size=BATCH_SIZE,
-                    shuffle=True,
-                    num_workers=NUM_WORKERS,
-                    pin_memory=True,
-                )
-              ]:
+    eval_loaders = [
+        ('valid', validing_loader),
+        ('testing_loader', testing_loader),
+        (
+            'targetmini',
+            Data.DataLoader(
+                MyDataSet(*make_data(target_domain_data_gen(test_df_list[2], 10, 100))),
+                batch_size=BATCH_SIZE,
+                shuffle=True,
+                num_workers=NUM_WORKERS,
+                pin_memory=True,
+            ),
+        ),
+    ]
+    for split_name, l in eval_loaders:
         loss = 0
         predictions = np.array([]).astype(int)
         targets = np.array([]).astype(int)
-        for data, target in tqdm(l):
+        for batch_idx, (data, target) in enumerate(tqdm(l)):
             data = data.to(device)
             target = target.to(device)
+            ensure_finite_tensor(data, f"eval_{split_name}_inputs", -2, batch_idx, get_current_lr(optimizer))
             output = model(data)
+            ensure_finite_tensor(output, f"eval_{split_name}_outputs", -2, batch_idx, get_current_lr(optimizer))
 
             # 计算预测值
             predictions = np.append(predictions, torch.argmax(
@@ -541,11 +627,13 @@ with torch.no_grad():
 
             targets = np.append(targets, target.view(-1).cpu().numpy())
 
-            loss += criterion(output, target).item()
+            loss_val = criterion(output, target)
+            ensure_finite_tensor(loss_val.detach(), f"eval_{split_name}_loss", -2, batch_idx, get_current_lr(optimizer))
+            loss += loss_val.item()
 
         loss /= len(l)
-
-        confusion_matrix(predictions, targets, f'{NAME}_{now}_mloss{loss:.3}')
+        loss_tag = f'{loss:.3f}' if np.isfinite(loss) else 'nan'
+        confusion_matrix(predictions, targets, f'{NAME}_{now}_{split_name}_mloss{loss_tag}')
         print(f'Average loss: {loss}')
 
 

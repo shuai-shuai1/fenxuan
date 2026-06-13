@@ -1,0 +1,301 @@
+[train] start: 2026-04-19 04:09:54
+[train] log_file: /root/fenxuan/2nd-EBDSC-main/twostage/logs/two_stage_train_20260419_040954.log
+[train] argv: train.py --cuda 0 --batch_size 32 --lr -1 --lr_scheduler_mode fixed --lr_step_size 50 --lr_milestones 45,75 --lr_gamma 0.5 --num_workers 8 --num_layers 24 --ratio 2 --ls 51 --ss 5 --dp 0.5 --hard 80 --max_epoch 100 --train_pool_count 8 --pool_cycle_epochs 2 --pool_warmup_epochs 0 --seed 3407 --use_attention 0 --amp auto --gate_bias_init -1.2 --gate_attn_bias_init -0.2 --quality_floor 0.15 --quality_conf_weight 0.6 --quality_margin_weight 0.4 --prior_suppress_floor 0.05 --attn_suppress_floor 0.30 --g_attn_floor 0.01 --g_prior_cap 0.22 --g_attn_cap 0.25 --enable_rcvg 1 --rcvg_cutoff 0.70 --rcvg_temp 0.12 --rcvg_max_suppress 0.08 --rcvg_min_keep 0.92 --anchor_loss_weight 0.7 --attn_loss_weight 0.05 --label_smoothing 0.02 --best_mode_policy no_harm --grad_clip 0.5 --nonfinite_policy skip --early_stop_patience 20 --early_stop_min_delta 0.0001 --early_stop_min_epoch 25 --checkpoint_select mini_loss --joint_valid_weight 0.55 --joint_mini_weight 0.45 --targetmini_soft_guard 0 --targetmini_loss_guard 0.02 --targetmini_acc_guard 0.005 --fused_prefer_enable 1 --fused_prefer_loss_tol 0.0015 --fused_prefer_acc_tol 0.0003 --pair_sampler_enable 0 --pair_sampler_pairs 2-9,3-4,7-10 --pair_sampler_directed_pairs 11-7,11-8 --pair_sampler_hard_q 0.22 --pair_sampler_base_boost 1.08 --pair_sampler_hard_boost 1.40 --pair_sampler_weight_cap 1.80 --pair_sampler_score_mode auto --pair_sampler_refresh_epochs 2
+[train] args_json: {"amp": "auto", "anchor_loss_weight": 0.7, "attn_loss_weight": 0.05, "attn_suppress_floor": 0.3, "batch_size": 32, "best_mode_policy": "no_harm", "checkpoint_select": "mini_loss", "cuda": 0, "dp": 0.5, "early_stop_min_delta": 0.0001, "early_stop_min_epoch": 25, "early_stop_patience": 20, "enable_rcvg": 1, "fmask": "r", "fused_prefer_acc_tol": 0.0003, "fused_prefer_enable": 1, "fused_prefer_loss_tol": 0.0015, "g_attn_cap": 0.25, "g_attn_floor": 0.01, "g_prior_cap": 0.22, "gate_attn_bias_init": -0.2, "gate_bias_init": -1.2, "grad_clip": 0.5, "hard": 80, "joint_mini_weight": 0.45, "joint_valid_weight": 0.55, "label_smoothing": 0.02, "learnable_emb": false, "lr": -1.0, "lr_gamma": 0.5, "lr_milestones": "45,75", "lr_scheduler_mode": "fixed", "lr_step_size": 50, "ls": 51, "max_epoch": 100, "nonfinite_policy": "skip", "num_layers": 24, "num_workers": 8, "pair_sampler_base_boost": 1.08, "pair_sampler_directed_pairs": "11-7,11-8", "pair_sampler_enable": 0, "pair_sampler_hard_boost": 1.4, "pair_sampler_hard_q": 0.22, "pair_sampler_pairs": "2-9,3-4,7-10", "pair_sampler_refresh_epochs": 2, "pair_sampler_score_mode": "auto", "pair_sampler_weight_cap": 1.8, "pool_cycle_epochs": 2, "pool_warmup_epochs": 0, "prior_suppress_floor": 0.05, "quality_conf_weight": 0.6, "quality_floor": 0.15, "quality_margin_weight": 0.4, "ratio": 2, "rcvg_cutoff": 0.7, "rcvg_max_suppress": 0.08, "rcvg_min_keep": 0.92, "rcvg_temp": 0.12, "seed": 3407, "ss": 5, "targetmini_acc_guard": 0.005, "targetmini_loss_guard": 0.02, "targetmini_soft_guard": 0, "train_pool_count": 8, "use_attention": 0}
+CUDA Available: True use: cuda:0
+amp: on
+use_attention: False
+enable_rcvg: True
+nonfinite_policy: skip
+train_pool: {'count': 8, 'cycle_epochs': 2, 'warmup_epochs': 0}
+anchor_loss_weight: 0.7 attn_loss_weight: 0.05 label_smoothing: 0.02 best_mode_policy: no_harm
+early_stop: {'patience': 20, 'min_delta': 0.0001, 'min_epoch': 25}
+best_select_cfg: {'checkpoint_select': 'mini_loss', 'joint_valid_weight': 0.55, 'joint_mini_weight': 0.45, 'targetmini_soft_guard': False, 'targetmini_loss_guard': 0.02, 'targetmini_acc_guard': 0.005, 'fused_prefer_enable': True, 'fused_prefer_loss_tol': 0.0015, 'fused_prefer_acc_tol': 0.0003}
+gate_cfg: {'gate_bias_init': -1.2, 'gate_attn_bias_init': -0.2, 'quality_floor': 0.15, 'quality_conf_weight': 0.6, 'quality_margin_weight': 0.4, 'prior_suppress_floor': 0.05, 'attn_suppress_floor': 0.3, 'g_attn_floor': 0.01, 'g_prior_cap': 0.22, 'g_attn_cap': 0.25, 'enable_rcvg': True, 'rcvg_cutoff': 0.7, 'rcvg_temp': 0.12, 'rcvg_max_suppress': 0.08, 'rcvg_min_keep': 0.92}
+learn_rate: 0.00256 (base=0.004, auto_scale=yes)
+[prior_health:train] n=20000 finite=1.000 conf=0.386 ent=0.665 noise=0.000 fallback=0.000 uniform=0.000
+[prior_health:testing_loader_mini] n=1000 finite=1.000 conf=0.377 ent=0.674 noise=0.000 fallback=0.000 uniform=0.000
+[prior_health:targetmini] n=1000 finite=1.000 conf=0.377 ent=0.675 noise=0.000 fallback=0.000 uniform=0.000
+lr_scheduler: {'type': 'MultiStepLR', 'mode': 'fixed', 'milestones': [45, 75], 'gamma': 0.5, 'decay_epochs_1based': [45, 75]}
+trainable_params=9723937 run_name=TSF_51KS5_128D24L2R5dp_PosAll80Hr start_epoch_display=1
+Epoch 1 best mini_loss 2.746013 (valid=2.774866, mini=2.746013, targetmini_loss=2.747733, targetmini_acc=0.0507, mode=fused)
+[Warning] epoch=1 skipped non-finite batches: 2
+[EpochSummary] epoch=1 pool=0 mode=fused train=2.079393 valid=2.774866 mini=2.746013 targetmini=2.747733 acc=0.0520 best_score=2.746013
+Epoch 2 best mini_loss 1.753351 (valid=1.602478, mini=1.753351, targetmini_loss=1.754937, targetmini_acc=0.3622, mode=anchor)
+[EpochSummary] epoch=2 pool=0 mode=anchor train=1.768897 valid=1.602478 mini=1.753351 targetmini=1.754937 acc=0.3621 best_score=1.753351
+[TrainPool] switch epoch=3 -> pool=1 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3862283229827881, 'entropy_mean': 0.6652017831802368, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+Epoch 3 best mini_loss 1.610262 (valid=1.333040, mini=1.610262, targetmini_loss=1.610782, targetmini_acc=0.3973, mode=anchor)
+[EpochSummary] epoch=3 pool=1 mode=anchor train=1.544613 valid=1.333040 mini=1.610262 targetmini=1.610782 acc=0.3946 best_score=1.610262
+Epoch 4 best mini_loss 1.500243 (valid=1.061302, mini=1.500243, targetmini_loss=1.498331, targetmini_acc=0.4815, mode=anchor)
+[EpochSummary] epoch=4 pool=1 mode=anchor train=1.314046 valid=1.061302 mini=1.500243 targetmini=1.498331 acc=0.4778 best_score=1.500243
+[TrainPool] switch epoch=5 -> pool=2 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38689085841178894, 'entropy_mean': 0.6639052629470825, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[EpochSummary] epoch=5 pool=2 mode=anchor train=1.167297 valid=0.944413 mini=1.515197 targetmini=1.515301 acc=0.4562 best_score=1.500243
+Epoch 6 best mini_loss 1.282868 (valid=0.713670, mini=1.282868, targetmini_loss=1.280881, targetmini_acc=0.5533, mode=anchor)
+[EpochSummary] epoch=6 pool=2 mode=anchor train=1.002635 valid=0.713670 mini=1.282868 targetmini=1.280881 acc=0.5503 best_score=1.282868
+[TrainPool] switch epoch=7 -> pool=3 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38695064187049866, 'entropy_mean': 0.6639611124992371, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+Epoch 7 best mini_loss 1.146736 (valid=0.631366, mini=1.146736, targetmini_loss=1.179681, targetmini_acc=0.5813, mode=anchor)
+[EpochSummary] epoch=7 pool=3 mode=anchor train=0.900934 valid=0.631366 mini=1.146736 targetmini=1.179681 acc=0.5840 best_score=1.146736
+[fused_prefer] epoch=8 near-tie => force fused (mini_loss_gap=0.000308 <= 0.001500, mini_acc_gap=0.000153 <= 0.000300)
+Epoch 8 best mini_loss 1.008292 (valid=0.498734, mini=1.008292, targetmini_loss=1.007947, targetmini_acc=0.6215, mode=fused)
+[EpochSummary] epoch=8 pool=3 mode=fused train=0.789565 valid=0.498734 mini=1.008292 targetmini=1.007947 acc=0.6219 best_score=1.008292
+[TrainPool] switch epoch=9 -> pool=4 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3877391815185547, 'entropy_mean': 0.6628298759460449, 'all_noise_ratio': 5e-05, 'fallback_ratio': 5e-05, 'uniform_like_ratio': 5e-05}
+[fused_prefer] epoch=9 near-tie => force fused (mini_loss_gap=0.001041 <= 0.001500, mini_acc_gap=0.000145 <= 0.000300)
+Epoch 9 best mini_loss 0.889792 (valid=0.419581, mini=0.889792, targetmini_loss=0.906781, targetmini_acc=0.6584, mode=fused)
+[Warning] epoch=9 skipped non-finite batches: 1
+[EpochSummary] epoch=9 pool=4 mode=fused train=0.730044 valid=0.419581 mini=0.889792 targetmini=0.906781 acc=0.6624 best_score=0.889792
+[fused_prefer] epoch=10 near-tie => force fused (mini_loss_gap=0.000670 <= 0.001500, mini_acc_gap=0.000271 <= 0.000300)
+Epoch 10 best mini_loss 0.814102 (valid=0.356329, mini=0.814102, targetmini_loss=0.821629, targetmini_acc=0.6938, mode=fused)
+[EpochSummary] epoch=10 pool=4 mode=fused train=0.648822 valid=0.356329 mini=0.814102 targetmini=0.821629 acc=0.6949 best_score=0.814102
+[TrainPool] switch epoch=11 -> pool=5 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38835620880126953, 'entropy_mean': 0.6622419357299805, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=11 near-tie => force fused (mini_loss_gap=0.000739 <= 0.001500, mini_acc_gap=0.000118 <= 0.000300)
+[EpochSummary] epoch=11 pool=5 mode=fused train=0.625178 valid=0.318782 mini=0.825743 targetmini=0.841961 acc=0.6996 best_score=0.814102
+[fused_prefer] epoch=12 near-tie => force fused (mini_loss_gap=0.001034 <= 0.001500, mini_acc_gap=0.000278 <= 0.000300)
+[EpochSummary] epoch=12 pool=5 mode=fused train=0.563326 valid=0.301156 mini=0.866196 targetmini=0.874333 acc=0.6912 best_score=0.814102
+[TrainPool] switch epoch=13 -> pool=6 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3868035078048706, 'entropy_mean': 0.6641221642494202, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=13 near-tie => force fused (mini_loss_gap=0.001330 <= 0.001500, mini_acc_gap=0.000260 <= 0.000300)
+Epoch 13 best mini_loss 0.661468 (valid=0.260435, mini=0.661468, targetmini_loss=0.676885, targetmini_acc=0.7576, mode=fused)
+[EpochSummary] epoch=13 pool=6 mode=fused train=0.522465 valid=0.260435 mini=0.661468 targetmini=0.676885 acc=0.7622 best_score=0.661468
+[EpochSummary] epoch=14 pool=6 mode=anchor train=0.469621 valid=0.267036 mini=0.734137 targetmini=0.743141 acc=0.7418 best_score=0.661468
+[TrainPool] switch epoch=15 -> pool=7 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.387603759765625, 'entropy_mean': 0.6630343794822693, 'all_noise_ratio': 0.0001, 'fallback_ratio': 0.0001, 'uniform_like_ratio': 0.0001}
+[fused_prefer] epoch=15 near-tie => force fused (mini_loss_gap=0.000807 <= 0.001500, mini_acc_gap=0.000229 <= 0.000300)
+Epoch 15 best mini_loss 0.646205 (valid=0.222271, mini=0.646205, targetmini_loss=0.659977, targetmini_acc=0.7624, mode=fused)
+[EpochSummary] epoch=15 pool=7 mode=fused train=0.477181 valid=0.222271 mini=0.646205 targetmini=0.659977 acc=0.7665 best_score=0.646205
+Epoch 16 best mini_loss 0.613005 (valid=0.210755, mini=0.613005, targetmini_loss=0.626736, targetmini_acc=0.7673, mode=anchor)
+[Warning] epoch=16 skipped non-finite batches: 1
+[EpochSummary] epoch=16 pool=7 mode=anchor train=0.437898 valid=0.210755 mini=0.613005 targetmini=0.626736 acc=0.7722 best_score=0.613005
+[TrainPool] switch epoch=17 -> pool=0 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38589364290237427, 'entropy_mean': 0.6654346585273743, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=17 near-tie => force fused (mini_loss_gap=0.000533 <= 0.001500, mini_acc_gap=0.000115 <= 0.000300)
+Epoch 17 best mini_loss 0.574788 (valid=0.181120, mini=0.574788, targetmini_loss=0.583678, targetmini_acc=0.7866, mode=fused)
+[EpochSummary] epoch=17 pool=0 mode=fused train=0.434479 valid=0.181120 mini=0.574788 targetmini=0.583678 acc=0.7903 best_score=0.574788
+[fused_prefer] epoch=18 near-tie => force fused (mini_loss_gap=0.000574 <= 0.001500, mini_acc_gap=0.000213 <= 0.000300)
+Epoch 18 best mini_loss 0.506666 (valid=0.179204, mini=0.506666, targetmini_loss=0.513838, targetmini_acc=0.8106, mode=fused)
+[EpochSummary] epoch=18 pool=0 mode=fused train=0.400829 valid=0.179204 mini=0.506666 targetmini=0.513838 acc=0.8129 best_score=0.506666
+[TrainPool] switch epoch=19 -> pool=1 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3862283229827881, 'entropy_mean': 0.6652017831802368, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=19 near-tie => force fused (mini_loss_gap=0.000828 <= 0.001500, mini_acc_gap=0.000279 <= 0.000300)
+[EpochSummary] epoch=19 pool=1 mode=fused train=0.408091 valid=0.202955 mini=0.581573 targetmini=0.591327 acc=0.7952 best_score=0.506666
+[fused_prefer] epoch=20 near-tie => force fused (mini_loss_gap=0.000328 <= 0.001500, mini_acc_gap=0.000125 <= 0.000300)
+[Warning] epoch=20 skipped non-finite batches: 2
+[EpochSummary] epoch=20 pool=1 mode=fused train=0.370892 valid=0.170422 mini=0.565126 targetmini=0.578905 acc=0.7978 best_score=0.506666
+[TrainPool] switch epoch=21 -> pool=2 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38689085841178894, 'entropy_mean': 0.6639052629470825, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=21 near-tie => force fused (mini_loss_gap=0.000641 <= 0.001500, mini_acc_gap=0.000218 <= 0.000300)
+[EpochSummary] epoch=21 pool=2 mode=fused train=0.377946 valid=0.163558 mini=0.590854 targetmini=0.602305 acc=0.7957 best_score=0.506666
+[fused_prefer] epoch=22 near-tie => force fused (mini_loss_gap=0.000165 <= 0.001500, mini_acc_gap=0.000053 <= 0.000300)
+Epoch 22 best mini_loss 0.464734 (valid=0.178915, mini=0.464734, targetmini_loss=0.473596, targetmini_acc=0.8237, mode=fused)
+[EpochSummary] epoch=22 pool=2 mode=fused train=0.348127 valid=0.178915 mini=0.464734 targetmini=0.473596 acc=0.8280 best_score=0.464734
+[TrainPool] switch epoch=23 -> pool=3 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38695064187049866, 'entropy_mean': 0.6639611124992371, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=23 near-tie => force fused (mini_loss_gap=0.000382 <= 0.001500, mini_acc_gap=0.000152 <= 0.000300)
+[EpochSummary] epoch=23 pool=3 mode=fused train=0.350480 valid=0.148896 mini=0.516983 targetmini=0.522168 acc=0.8131 best_score=0.464734
+[EpochSummary] epoch=24 pool=3 mode=anchor train=0.327612 valid=0.147055 mini=0.541905 targetmini=0.550239 acc=0.8100 best_score=0.464734
+[TrainPool] switch epoch=25 -> pool=4 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3877391815185547, 'entropy_mean': 0.6628298759460449, 'all_noise_ratio': 5e-05, 'fallback_ratio': 5e-05, 'uniform_like_ratio': 5e-05}
+[EpochSummary] epoch=25 pool=4 mode=anchor train=0.331631 valid=0.143550 mini=0.542025 targetmini=0.556692 acc=0.8029 best_score=0.464734
+[fused_prefer] epoch=26 near-tie => force fused (mini_loss_gap=0.000812 <= 0.001500, mini_acc_gap=0.000240 <= 0.000300)
+[Warning] epoch=26 skipped non-finite batches: 1
+[EpochSummary] epoch=26 pool=4 mode=fused train=0.317844 valid=0.122790 mini=0.546391 targetmini=0.567691 acc=0.7981 best_score=0.464734
+[TrainPool] switch epoch=27 -> pool=5 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38835620880126953, 'entropy_mean': 0.6622419357299805, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=27 near-tie => force fused (mini_loss_gap=0.000232 <= 0.001500, mini_acc_gap=0.000104 <= 0.000300)
+[EpochSummary] epoch=27 pool=5 mode=fused train=0.317452 valid=0.118559 mini=0.485964 targetmini=0.493864 acc=0.8230 best_score=0.464734
+[EpochSummary] epoch=28 pool=5 mode=anchor train=0.291126 valid=0.114260 mini=0.521082 targetmini=0.537157 acc=0.8058 best_score=0.464734
+[TrainPool] switch epoch=29 -> pool=6 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3868035078048706, 'entropy_mean': 0.6641221642494202, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[EpochSummary] epoch=29 pool=6 mode=fused train=0.288360 valid=0.109927 mini=0.481927 targetmini=0.485847 acc=0.8294 best_score=0.464734
+[fused_prefer] epoch=30 near-tie => force fused (mini_loss_gap=0.000537 <= 0.001500, mini_acc_gap=0.000261 <= 0.000300)
+Epoch 30 best mini_loss 0.430330 (valid=0.121497, mini=0.430330, targetmini_loss=0.435374, targetmini_acc=0.8407, mode=fused)
+[Warning] epoch=30 skipped non-finite batches: 1
+[EpochSummary] epoch=30 pool=6 mode=fused train=0.273324 valid=0.121497 mini=0.430330 targetmini=0.435374 acc=0.8424 best_score=0.430330
+[TrainPool] switch epoch=31 -> pool=7 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.387603759765625, 'entropy_mean': 0.6630343794822693, 'all_noise_ratio': 0.0001, 'fallback_ratio': 0.0001, 'uniform_like_ratio': 0.0001}
+[fused_prefer] epoch=31 near-tie => force fused (mini_loss_gap=0.000129 <= 0.001500, mini_acc_gap=0.000011 <= 0.000300)
+[EpochSummary] epoch=31 pool=7 mode=fused train=0.286845 valid=0.125857 mini=0.512027 targetmini=0.515673 acc=0.8056 best_score=0.430330
+[EpochSummary] epoch=32 pool=7 mode=fused train=0.264541 valid=0.121871 mini=0.463303 targetmini=0.472894 acc=0.8338 best_score=0.430330
+[TrainPool] switch epoch=33 -> pool=0 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38589364290237427, 'entropy_mean': 0.6654346585273743, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=33 near-tie => force fused (mini_loss_gap=0.000182 <= 0.001500, mini_acc_gap=0.000058 <= 0.000300)
+[EpochSummary] epoch=33 pool=0 mode=fused train=0.270931 valid=0.105973 mini=0.434702 targetmini=0.446326 acc=0.8400 best_score=0.430330
+[EpochSummary] epoch=34 pool=0 mode=fused train=0.255325 valid=0.097735 mini=0.444320 targetmini=0.455340 acc=0.8350 best_score=0.430330
+[TrainPool] switch epoch=35 -> pool=1 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3862283229827881, 'entropy_mean': 0.6652017831802368, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=35 near-tie => force fused (mini_loss_gap=0.000331 <= 0.001500, mini_acc_gap=0.000126 <= 0.000300)
+Epoch 35 best mini_loss 0.414911 (valid=0.115780, mini=0.414911, targetmini_loss=0.427782, targetmini_acc=0.8458, mode=fused)
+[Warning] epoch=35 skipped non-finite batches: 1
+[EpochSummary] epoch=35 pool=1 mode=fused train=0.260479 valid=0.115780 mini=0.414911 targetmini=0.427782 acc=0.8504 best_score=0.414911
+[fused_prefer] epoch=36 near-tie => force fused (mini_loss_gap=0.000590 <= 0.001500, mini_acc_gap=0.000111 <= 0.000300)
+[EpochSummary] epoch=36 pool=1 mode=fused train=0.244467 valid=0.118728 mini=0.452490 targetmini=0.461780 acc=0.8333 best_score=0.414911
+[TrainPool] switch epoch=37 -> pool=2 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38689085841178894, 'entropy_mean': 0.6639052629470825, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=37 near-tie => force fused (mini_loss_gap=0.000156 <= 0.001500, mini_acc_gap=0.000029 <= 0.000300)
+[EpochSummary] epoch=37 pool=2 mode=fused train=0.257273 valid=0.081318 mini=0.502119 targetmini=0.513489 acc=0.8235 best_score=0.414911
+[fused_prefer] epoch=38 near-tie => force fused (mini_loss_gap=0.000363 <= 0.001500, mini_acc_gap=0.000145 <= 0.000300)
+Epoch 38 best mini_loss 0.352432 (valid=0.106319, mini=0.352432, targetmini_loss=0.363097, targetmini_acc=0.8625, mode=fused)
+[EpochSummary] epoch=38 pool=2 mode=fused train=0.240997 valid=0.106319 mini=0.352432 targetmini=0.363097 acc=0.8662 best_score=0.352432
+[TrainPool] switch epoch=39 -> pool=3 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38695064187049866, 'entropy_mean': 0.6639611124992371, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[EpochSummary] epoch=39 pool=3 mode=anchor train=0.250292 valid=0.091463 mini=0.394510 targetmini=0.411910 acc=0.8476 best_score=0.352432
+[fused_prefer] epoch=40 near-tie => force fused (mini_loss_gap=0.000183 <= 0.001500, mini_acc_gap=0.000033 <= 0.000300)
+Epoch 40 best mini_loss 0.333156 (valid=0.099872, mini=0.333156, targetmini_loss=0.348316, targetmini_acc=0.8735, mode=fused)
+[Warning] epoch=40 skipped non-finite batches: 1
+[EpochSummary] epoch=40 pool=3 mode=fused train=0.236305 valid=0.099872 mini=0.333156 targetmini=0.348316 acc=0.8783 best_score=0.333156
+[TrainPool] switch epoch=41 -> pool=4 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3877391815185547, 'entropy_mean': 0.6628298759460449, 'all_noise_ratio': 5e-05, 'fallback_ratio': 5e-05, 'uniform_like_ratio': 5e-05}
+[fused_prefer] epoch=41 near-tie => force fused (mini_loss_gap=0.000633 <= 0.001500, mini_acc_gap=0.000069 <= 0.000300)
+[EpochSummary] epoch=41 pool=4 mode=fused train=0.245380 valid=0.093055 mini=0.411762 targetmini=0.418555 acc=0.8576 best_score=0.333156
+[EpochSummary] epoch=42 pool=4 mode=fused train=0.226794 valid=0.092386 mini=0.368392 targetmini=0.371157 acc=0.8649 best_score=0.333156
+[TrainPool] switch epoch=43 -> pool=5 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38835620880126953, 'entropy_mean': 0.6622419357299805, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[EpochSummary] epoch=43 pool=5 mode=fused train=0.236726 valid=0.094056 mini=0.374335 targetmini=0.383125 acc=0.8601 best_score=0.333156
+[fused_prefer] epoch=44 near-tie => force fused (mini_loss_gap=0.000201 <= 0.001500, mini_acc_gap=0.000011 <= 0.000300)
+[EpochSummary] epoch=44 pool=5 mode=fused train=0.221481 valid=0.073751 mini=0.363506 targetmini=0.373508 acc=0.8673 best_score=0.333156
+[TrainPool] switch epoch=45 -> pool=6 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3868035078048706, 'entropy_mean': 0.6641221642494202, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=45 near-tie => force fused (mini_loss_gap=0.000665 <= 0.001500, mini_acc_gap=0.000202 <= 0.000300)
+[Warning] epoch=45 skipped non-finite batches: 1
+[EpochSummary] epoch=45 pool=6 mode=fused train=0.218093 valid=0.081280 mini=0.399759 targetmini=0.404955 acc=0.8615 best_score=0.333156
+[EpochSummary] epoch=46 pool=6 mode=anchor train=0.163312 valid=0.069859 mini=0.493931 targetmini=0.504207 acc=0.8202 best_score=0.333156
+[TrainPool] switch epoch=47 -> pool=7 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.387603759765625, 'entropy_mean': 0.6630343794822693, 'all_noise_ratio': 0.0001, 'fallback_ratio': 0.0001, 'uniform_like_ratio': 0.0001}
+[fused_prefer] epoch=47 near-tie => force fused (mini_loss_gap=0.000394 <= 0.001500, mini_acc_gap=0.000029 <= 0.000300)
+[EpochSummary] epoch=47 pool=7 mode=fused train=0.170772 valid=0.057920 mini=0.504831 targetmini=0.513306 acc=0.8263 best_score=0.333156
+[fused_prefer] epoch=48 near-tie => force fused (mini_loss_gap=0.000307 <= 0.001500, mini_acc_gap=0.000105 <= 0.000300)
+[EpochSummary] epoch=48 pool=7 mode=fused train=0.158832 valid=0.050321 mini=0.378139 targetmini=0.383638 acc=0.8613 best_score=0.333156
+[TrainPool] switch epoch=49 -> pool=0 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38589364290237427, 'entropy_mean': 0.6654346585273743, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=49 near-tie => force fused (mini_loss_gap=0.000026 <= 0.001500, mini_acc_gap=0.000027 <= 0.000300)
+Epoch 49 best mini_loss 0.313762 (valid=0.052601, mini=0.313762, targetmini_loss=0.318164, targetmini_acc=0.8863, mode=fused)
+[EpochSummary] epoch=49 pool=0 mode=fused train=0.162693 valid=0.052601 mini=0.313762 targetmini=0.318164 acc=0.8887 best_score=0.313762
+Epoch 50 best mini_loss 0.293551 (valid=0.043820, mini=0.293551, targetmini_loss=0.292523, targetmini_acc=0.8967, mode=fused)
+[EpochSummary] epoch=50 pool=0 mode=fused train=0.151939 valid=0.043820 mini=0.293551 targetmini=0.292523 acc=0.8982 best_score=0.293551
+[TrainPool] switch epoch=51 -> pool=1 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3862283229827881, 'entropy_mean': 0.6652017831802368, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=51 near-tie => force fused (mini_loss_gap=0.000302 <= 0.001500, mini_acc_gap=0.000188 <= 0.000300)
+Epoch 51 best mini_loss 0.278469 (valid=0.047061, mini=0.278469, targetmini_loss=0.287075, targetmini_acc=0.8953, mode=fused)
+[EpochSummary] epoch=51 pool=1 mode=fused train=0.158010 valid=0.047061 mini=0.278469 targetmini=0.287075 acc=0.8980 best_score=0.278469
+[fused_prefer] epoch=52 near-tie => force fused (mini_loss_gap=0.000033 <= 0.001500, mini_acc_gap=0.000039 <= 0.000300)
+[EpochSummary] epoch=52 pool=1 mode=fused train=0.147195 valid=0.049100 mini=0.321237 targetmini=0.332970 acc=0.8804 best_score=0.278469
+[TrainPool] switch epoch=53 -> pool=2 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38689085841178894, 'entropy_mean': 0.6639052629470825, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=53 near-tie => force fused (mini_loss_gap=0.000097 <= 0.001500, mini_acc_gap=0.000024 <= 0.000300)
+[EpochSummary] epoch=53 pool=2 mode=fused train=0.159707 valid=0.047253 mini=0.336347 targetmini=0.351904 acc=0.8777 best_score=0.278469
+[EpochSummary] epoch=54 pool=2 mode=fused train=0.147702 valid=0.046473 mini=0.390435 targetmini=0.401647 acc=0.8595 best_score=0.278469
+[TrainPool] switch epoch=55 -> pool=3 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38695064187049866, 'entropy_mean': 0.6639611124992371, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=55 near-tie => force fused (mini_loss_gap=0.000571 <= 0.001500, mini_acc_gap=0.000077 <= 0.000300)
+[Warning] epoch=55 skipped non-finite batches: 1
+[EpochSummary] epoch=55 pool=3 mode=fused train=0.158865 valid=0.055985 mini=0.380697 targetmini=0.388483 acc=0.8612 best_score=0.278469
+[fused_prefer] epoch=56 near-tie => force fused (mini_loss_gap=0.000303 <= 0.001500, mini_acc_gap=0.000043 <= 0.000300)
+[EpochSummary] epoch=56 pool=3 mode=fused train=0.147401 valid=0.043934 mini=0.292819 targetmini=0.299635 acc=0.8934 best_score=0.278469
+[TrainPool] switch epoch=57 -> pool=4 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3877391815185547, 'entropy_mean': 0.6628298759460449, 'all_noise_ratio': 5e-05, 'fallback_ratio': 5e-05, 'uniform_like_ratio': 5e-05}
+[fused_prefer] epoch=57 near-tie => force fused (mini_loss_gap=0.000100 <= 0.001500, mini_acc_gap=0.000007 <= 0.000300)
+Epoch 57 best mini_loss 0.260028 (valid=0.047258, mini=0.260028, targetmini_loss=0.260072, targetmini_acc=0.9038, mode=fused)
+[EpochSummary] epoch=57 pool=4 mode=fused train=0.152744 valid=0.047258 mini=0.260028 targetmini=0.260072 acc=0.9058 best_score=0.260028
+[EpochSummary] epoch=58 pool=4 mode=fused train=0.140950 valid=0.043842 mini=0.338538 targetmini=0.343329 acc=0.8738 best_score=0.260028
+[TrainPool] switch epoch=59 -> pool=5 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38835620880126953, 'entropy_mean': 0.6622419357299805, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=59 near-tie => force fused (mini_loss_gap=0.000145 <= 0.001500, mini_acc_gap=0.000013 <= 0.000300)
+[Warning] epoch=59 skipped non-finite batches: 1
+[EpochSummary] epoch=59 pool=5 mode=fused train=0.148544 valid=0.045901 mini=0.279859 targetmini=0.284074 acc=0.9020 best_score=0.260028
+[fused_prefer] epoch=60 near-tie => force fused (mini_loss_gap=0.000037 <= 0.001500, mini_acc_gap=0.000070 <= 0.000300)
+[EpochSummary] epoch=60 pool=5 mode=fused train=0.138557 valid=0.042310 mini=0.326248 targetmini=0.328279 acc=0.8834 best_score=0.260028
+[TrainPool] switch epoch=61 -> pool=6 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3868035078048706, 'entropy_mean': 0.6641221642494202, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=61 near-tie => force fused (mini_loss_gap=0.000132 <= 0.001500, mini_acc_gap=0.000041 <= 0.000300)
+[EpochSummary] epoch=61 pool=6 mode=fused train=0.140507 valid=0.039436 mini=0.331238 targetmini=0.339465 acc=0.8809 best_score=0.260028
+[fused_prefer] epoch=62 near-tie => force fused (mini_loss_gap=0.000338 <= 0.001500, mini_acc_gap=0.000085 <= 0.000300)
+[Warning] epoch=62 skipped non-finite batches: 1
+[EpochSummary] epoch=62 pool=6 mode=fused train=0.130285 valid=0.041569 mini=0.363128 targetmini=0.373594 acc=0.8643 best_score=0.260028
+[TrainPool] switch epoch=63 -> pool=7 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.387603759765625, 'entropy_mean': 0.6630343794822693, 'all_noise_ratio': 0.0001, 'fallback_ratio': 0.0001, 'uniform_like_ratio': 0.0001}
+[fused_prefer] epoch=63 near-tie => force fused (mini_loss_gap=0.000407 <= 0.001500, mini_acc_gap=0.000128 <= 0.000300)
+[EpochSummary] epoch=63 pool=7 mode=fused train=0.145436 valid=0.049085 mini=0.518768 targetmini=0.525207 acc=0.8409 best_score=0.260028
+[fused_prefer] epoch=64 near-tie => force fused (mini_loss_gap=0.000335 <= 0.001500, mini_acc_gap=0.000067 <= 0.000300)
+Epoch 64 best mini_loss 0.258660 (valid=0.048009, mini=0.258660, targetmini_loss=0.266051, targetmini_acc=0.9040, mode=fused)
+[Warning] epoch=64 skipped non-finite batches: 1
+[EpochSummary] epoch=64 pool=7 mode=fused train=0.133940 valid=0.048009 mini=0.258660 targetmini=0.266051 acc=0.9060 best_score=0.258660
+[TrainPool] switch epoch=65 -> pool=0 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38589364290237427, 'entropy_mean': 0.6654346585273743, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[EpochSummary] epoch=65 pool=0 mode=fused train=0.140754 valid=0.076420 mini=0.302519 targetmini=0.306662 acc=0.8908 best_score=0.258660
+[fused_prefer] epoch=66 near-tie => force fused (mini_loss_gap=0.000360 <= 0.001500, mini_acc_gap=0.000095 <= 0.000300)
+[EpochSummary] epoch=66 pool=0 mode=fused train=0.133028 valid=0.036968 mini=0.279268 targetmini=0.290163 acc=0.8999 best_score=0.258660
+[TrainPool] switch epoch=67 -> pool=1 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3862283229827881, 'entropy_mean': 0.6652017831802368, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=67 near-tie => force fused (mini_loss_gap=0.000278 <= 0.001500, mini_acc_gap=0.000047 <= 0.000300)
+[EpochSummary] epoch=67 pool=1 mode=fused train=0.139101 valid=0.039471 mini=0.371735 targetmini=0.372944 acc=0.8733 best_score=0.258660
+[fused_prefer] epoch=68 near-tie => force fused (mini_loss_gap=0.000925 <= 0.001500, mini_acc_gap=0.000071 <= 0.000300)
+[Warning] epoch=68 skipped non-finite batches: 1
+[EpochSummary] epoch=68 pool=1 mode=fused train=0.130461 valid=0.045723 mini=0.324294 targetmini=0.333385 acc=0.8828 best_score=0.258660
+[TrainPool] switch epoch=69 -> pool=2 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38689085841178894, 'entropy_mean': 0.6639052629470825, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=69 near-tie => force fused (mini_loss_gap=0.000275 <= 0.001500, mini_acc_gap=0.000022 <= 0.000300)
+[EpochSummary] epoch=69 pool=2 mode=fused train=0.142283 valid=0.052433 mini=0.372189 targetmini=0.379571 acc=0.8692 best_score=0.258660
+[fused_prefer] epoch=70 near-tie => force fused (mini_loss_gap=0.000183 <= 0.001500, mini_acc_gap=0.000048 <= 0.000300)
+[EpochSummary] epoch=70 pool=2 mode=fused train=0.129621 valid=0.044426 mini=0.293588 targetmini=0.294464 acc=0.8934 best_score=0.258660
+[TrainPool] switch epoch=71 -> pool=3 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38695064187049866, 'entropy_mean': 0.6639611124992371, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[EpochSummary] epoch=71 pool=3 mode=fused train=0.141912 valid=0.055450 mini=0.358674 targetmini=0.363685 acc=0.8727 best_score=0.258660
+[fused_prefer] epoch=72 near-tie => force fused (mini_loss_gap=0.000235 <= 0.001500, mini_acc_gap=0.000011 <= 0.000300)
+[Warning] epoch=72 skipped non-finite batches: 1
+[EpochSummary] epoch=72 pool=3 mode=fused train=0.131473 valid=0.040635 mini=0.272736 targetmini=0.276719 acc=0.9019 best_score=0.258660
+[TrainPool] switch epoch=73 -> pool=4 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3877391815185547, 'entropy_mean': 0.6628298759460449, 'all_noise_ratio': 5e-05, 'fallback_ratio': 5e-05, 'uniform_like_ratio': 5e-05}
+[fused_prefer] epoch=73 near-tie => force fused (mini_loss_gap=0.000287 <= 0.001500, mini_acc_gap=0.000044 <= 0.000300)
+[EpochSummary] epoch=73 pool=4 mode=fused train=0.137163 valid=0.046065 mini=0.278859 targetmini=0.276293 acc=0.9039 best_score=0.258660
+[fused_prefer] epoch=74 near-tie => force fused (mini_loss_gap=0.000334 <= 0.001500, mini_acc_gap=0.000061 <= 0.000300)
+[EpochSummary] epoch=74 pool=4 mode=fused train=0.128806 valid=0.043058 mini=0.315464 targetmini=0.327536 acc=0.8823 best_score=0.258660
+[TrainPool] switch epoch=75 -> pool=5 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38835620880126953, 'entropy_mean': 0.6622419357299805, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=75 near-tie => force fused (mini_loss_gap=0.000437 <= 0.001500, mini_acc_gap=0.000088 <= 0.000300)
+[EpochSummary] epoch=75 pool=5 mode=fused train=0.136128 valid=0.044459 mini=0.298658 targetmini=0.303869 acc=0.8901 best_score=0.258660
+[EpochSummary] epoch=76 pool=5 mode=fused train=0.109795 valid=0.032617 mini=0.262174 targetmini=0.273566 acc=0.9044 best_score=0.258660
+[TrainPool] switch epoch=77 -> pool=6 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3868035078048706, 'entropy_mean': 0.6641221642494202, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=77 near-tie => force fused (mini_loss_gap=0.000244 <= 0.001500, mini_acc_gap=0.000053 <= 0.000300)
+[EpochSummary] epoch=77 pool=6 mode=fused train=0.106040 valid=0.028618 mini=0.275996 targetmini=0.283460 acc=0.9021 best_score=0.258660
+[fused_prefer] epoch=78 near-tie => force fused (mini_loss_gap=0.001026 <= 0.001500, mini_acc_gap=0.000158 <= 0.000300)
+[Warning] epoch=78 skipped non-finite batches: 1
+[EpochSummary] epoch=78 pool=6 mode=fused train=0.098413 valid=0.027452 mini=0.544747 targetmini=0.556016 acc=0.8431 best_score=0.258660
+[TrainPool] switch epoch=79 -> pool=7 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.387603759765625, 'entropy_mean': 0.6630343794822693, 'all_noise_ratio': 0.0001, 'fallback_ratio': 0.0001, 'uniform_like_ratio': 0.0001}
+[fused_prefer] epoch=79 near-tie => force fused (mini_loss_gap=0.000246 <= 0.001500, mini_acc_gap=0.000032 <= 0.000300)
+[EpochSummary] epoch=79 pool=7 mode=fused train=0.106858 valid=0.026007 mini=0.339578 targetmini=0.337675 acc=0.8822 best_score=0.258660
+[fused_prefer] epoch=80 near-tie => force fused (mini_loss_gap=0.000046 <= 0.001500, mini_acc_gap=0.000038 <= 0.000300)
+[EpochSummary] epoch=80 pool=7 mode=fused train=0.099433 valid=0.028702 mini=0.275670 targetmini=0.280725 acc=0.9011 best_score=0.258660
+[TrainPool] switch epoch=81 -> pool=0 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38589364290237427, 'entropy_mean': 0.6654346585273743, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=81 near-tie => force fused (mini_loss_gap=0.000087 <= 0.001500, mini_acc_gap=0.000022 <= 0.000300)
+[EpochSummary] epoch=81 pool=0 mode=fused train=0.106668 valid=0.028274 mini=0.292868 targetmini=0.297477 acc=0.8993 best_score=0.258660
+Epoch 82 best mini_loss 0.229253 (valid=0.026100, mini=0.229253, targetmini_loss=0.237635, targetmini_acc=0.9159, mode=fused)
+[EpochSummary] epoch=82 pool=0 mode=fused train=0.100991 valid=0.026100 mini=0.229253 targetmini=0.237635 acc=0.9187 best_score=0.229253
+[TrainPool] switch epoch=83 -> pool=1 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3862283229827881, 'entropy_mean': 0.6652017831802368, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[Warning] epoch=83 skipped non-finite batches: 1
+[EpochSummary] epoch=83 pool=1 mode=fused train=0.102637 valid=0.026071 mini=0.235502 targetmini=0.239078 acc=0.9186 best_score=0.229253
+[EpochSummary] epoch=84 pool=1 mode=fused train=0.094480 valid=0.031385 mini=0.322939 targetmini=0.335468 acc=0.8882 best_score=0.229253
+[TrainPool] switch epoch=85 -> pool=2 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38689085841178894, 'entropy_mean': 0.6639052629470825, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[EpochSummary] epoch=85 pool=2 mode=fused train=0.104607 valid=0.029252 mini=0.295716 targetmini=0.298984 acc=0.8977 best_score=0.229253
+[fused_prefer] epoch=86 near-tie => force fused (mini_loss_gap=0.000149 <= 0.001500, mini_acc_gap=0.000020 <= 0.000300)
+[EpochSummary] epoch=86 pool=2 mode=fused train=0.098256 valid=0.025957 mini=0.286738 targetmini=0.286014 acc=0.9015 best_score=0.229253
+[TrainPool] switch epoch=87 -> pool=3 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38695064187049866, 'entropy_mean': 0.6639611124992371, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=87 near-tie => force fused (mini_loss_gap=0.000477 <= 0.001500, mini_acc_gap=0.000089 <= 0.000300)
+[EpochSummary] epoch=87 pool=3 mode=fused train=0.103563 valid=0.029305 mini=0.307744 targetmini=0.313184 acc=0.8950 best_score=0.229253
+[fused_prefer] epoch=88 near-tie => force fused (mini_loss_gap=0.000172 <= 0.001500, mini_acc_gap=0.000043 <= 0.000300)
+[EpochSummary] epoch=88 pool=3 mode=fused train=0.097762 valid=0.025166 mini=0.229465 targetmini=0.237781 acc=0.9202 best_score=0.229253
+[TrainPool] switch epoch=89 -> pool=4 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3877391815185547, 'entropy_mean': 0.6628298759460449, 'all_noise_ratio': 5e-05, 'fallback_ratio': 5e-05, 'uniform_like_ratio': 5e-05}
+[fused_prefer] epoch=89 near-tie => force fused (mini_loss_gap=0.000030 <= 0.001500, mini_acc_gap=0.000026 <= 0.000300)
+[Warning] epoch=89 skipped non-finite batches: 1
+[EpochSummary] epoch=89 pool=4 mode=fused train=0.102033 valid=0.024926 mini=0.242903 targetmini=0.243374 acc=0.9174 best_score=0.229253
+[fused_prefer] epoch=90 near-tie => force fused (mini_loss_gap=0.000023 <= 0.001500, mini_acc_gap=0.000006 <= 0.000300)
+[EpochSummary] epoch=90 pool=4 mode=fused train=0.094170 valid=0.029272 mini=0.236326 targetmini=0.238487 acc=0.9142 best_score=0.229253
+[TrainPool] switch epoch=91 -> pool=5 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38835620880126953, 'entropy_mean': 0.6622419357299805, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=91 near-tie => force fused (mini_loss_gap=0.000907 <= 0.001500, mini_acc_gap=0.000151 <= 0.000300)
+[EpochSummary] epoch=91 pool=5 mode=fused train=0.101273 valid=0.026803 mini=0.305595 targetmini=0.312174 acc=0.8961 best_score=0.229253
+[fused_prefer] epoch=92 near-tie => force fused (mini_loss_gap=0.000007 <= 0.001500, mini_acc_gap=0.000022 <= 0.000300)
+[EpochSummary] epoch=92 pool=5 mode=fused train=0.093675 valid=0.027028 mini=0.250363 targetmini=0.250124 acc=0.9114 best_score=0.229253
+[TrainPool] switch epoch=93 -> pool=6 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3868035078048706, 'entropy_mean': 0.6641221642494202, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=93 near-tie => force fused (mini_loss_gap=0.000175 <= 0.001500, mini_acc_gap=0.000001 <= 0.000300)
+[Warning] epoch=93 skipped non-finite batches: 1
+[EpochSummary] epoch=93 pool=6 mode=fused train=0.096272 valid=0.026317 mini=0.305362 targetmini=0.304367 acc=0.8975 best_score=0.229253
+[fused_prefer] epoch=94 near-tie => force fused (mini_loss_gap=0.000325 <= 0.001500, mini_acc_gap=0.000078 <= 0.000300)
+[Warning] epoch=94 skipped non-finite batches: 1
+[EpochSummary] epoch=94 pool=6 mode=fused train=0.085967 valid=0.025618 mini=0.335502 targetmini=0.336020 acc=0.8797 best_score=0.229253
+[TrainPool] switch epoch=95 -> pool=7 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.387603759765625, 'entropy_mean': 0.6630343794822693, 'all_noise_ratio': 0.0001, 'fallback_ratio': 0.0001, 'uniform_like_ratio': 0.0001}
+[fused_prefer] epoch=95 near-tie => force fused (mini_loss_gap=0.000199 <= 0.001500, mini_acc_gap=0.000025 <= 0.000300)
+[EpochSummary] epoch=95 pool=7 mode=fused train=0.098052 valid=0.026219 mini=0.403707 targetmini=0.405543 acc=0.8727 best_score=0.229253
+[EpochSummary] epoch=96 pool=7 mode=fused train=0.091342 valid=0.024575 mini=0.231724 targetmini=0.238169 acc=0.9149 best_score=0.229253
+[TrainPool] switch epoch=97 -> pool=0 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.38589364290237427, 'entropy_mean': 0.6654346585273743, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+[fused_prefer] epoch=97 near-tie => force fused (mini_loss_gap=0.000365 <= 0.001500, mini_acc_gap=0.000025 <= 0.000300)
+Epoch 97 best mini_loss 0.224258 (valid=0.026233, mini=0.224258, targetmini_loss=0.222824, targetmini_acc=0.9187, mode=fused)
+[EpochSummary] epoch=97 pool=0 mode=fused train=0.096784 valid=0.026233 mini=0.224258 targetmini=0.222824 acc=0.9192 best_score=0.224258
+[fused_prefer] epoch=98 near-tie => force fused (mini_loss_gap=0.000143 <= 0.001500, mini_acc_gap=0.000028 <= 0.000300)
+[EpochSummary] epoch=98 pool=0 mode=fused train=0.092204 valid=0.024459 mini=0.237827 targetmini=0.229671 acc=0.9173 best_score=0.224258
+[TrainPool] switch epoch=99 -> pool=1 health={'n': 20000, 'finite_ratio': 1.0, 'conf_mean': 0.3862283229827881, 'entropy_mean': 0.6652017831802368, 'all_noise_ratio': 0.0, 'fallback_ratio': 0.0, 'uniform_like_ratio': 0.0}
+Epoch 99 best mini_loss 0.221765 (valid=0.024773, mini=0.221765, targetmini_loss=0.222039, targetmini_acc=0.9218, mode=fused)
+[Warning] epoch=99 skipped non-finite batches: 1
+[EpochSummary] epoch=99 pool=1 mode=fused train=0.094452 valid=0.024773 mini=0.221765 targetmini=0.222039 acc=0.9233 best_score=0.221765
+[Warning] epoch=100 skipped non-finite batches: 1
+[EpochSummary] epoch=100 pool=1 mode=fused train=0.088566 valid=0.034241 mini=0.249228 targetmini=0.257792 acc=0.9165 best_score=0.221765
+Finished Training
+[best_infer_mode] fused
+Average loss(fused): 0.024769306848091737 | fused=0.024769, anchor=0.024876, attn=0.024876
+Average loss(fused): 1.09217076177246 | fused=1.092171, anchor=1.093018, attn=1.093018
+Average loss(fused): 0.22036119597032666 | fused=0.220361, anchor=0.220444, attn=0.220444
+[train] best_checkpoint: /root/fenxuan/2nd-EBDSC-main/twostage/saved_models/TSF_51KS5_128D24L2R5dp_PosAll80Hr_0419_04-09_mloss.pth
+[train] final_checkpoint: /root/fenxuan/2nd-EBDSC-main/twostage/saved_models/TSF_51KS5_128D24L2R5dp_PosAll80Hr_0419_04-09_cp-99.pth
+[train] final_report: /root/fenxuan/2nd-EBDSC-main/twostage/saved_models/TSF_51KS5_128D24L2R5dp_PosAll80Hr_0419_04-09_final_report.json
+[train] train_log: /root/fenxuan/2nd-EBDSC-main/twostage/logs/two_stage_train_20260419_040954.log
+learn_rate=0.00256 batch_size=32
+dataset_sizes: train=20000 valid=2000
+loader_sizes: train=625 valid=63
+loss_last: {'train': 0.08856550284410612, 'valid': 0.03424059080758265, 'mini': 0.24922816175967455}
+trainable_params=9723937
+[train] end: 2026-04-19 13:34:06

@@ -1,3 +1,16 @@
+# Deprecated / Archived
+
+本文件冻结的是 `2026-04-11 14:37` 的更早阶段主线，**已不再代表当前唯一 mainline**。
+
+当前事实源请改为优先读取：
+- `CURRENT_BEST.md`
+- `PROJECT_CONTEXT.md`
+- `EXPERIMENT_HISTORY.md`
+
+保留以下内容仅用于历史回溯和 archive，不应用作当前主线指令。
+
+---
+
 # Mainline Freeze Policy
 
 ## Scope
@@ -43,4 +56,3 @@ Any change touching frozen items must be documented with:
 2. expected gain,
 3. rollback plan,
 4. explicit comparison against `2026-04-11 14:37` mainline.
-

@@ -1,0 +1,68 @@
+{
+  "checkpoint": "/root/fenxuan/2nd-EBDSC-main/twostage/saved_models/TSF_51KS5_128D24L2R5dp_PosAll80Hr_0419_04-09_mloss.pth",
+  "protocol": "baseline-source-aligned",
+  "use_attention": false,
+  "inference_mode": "fused",
+  "gate_config": {
+    "gate_bias_init": -1.2,
+    "gate_attn_bias_init": -0.2,
+    "quality_floor": 0.15,
+    "quality_conf_weight": 0.6,
+    "quality_margin_weight": 0.4,
+    "prior_suppress_floor": 0.05,
+    "attn_suppress_floor": 0.3,
+    "g_attn_floor": 0.01,
+    "g_prior_cap": 0.22,
+    "g_attn_cap": 0.25,
+    "enable_rcvg": true,
+    "rcvg_cutoff": 0.7,
+    "rcvg_temp": 0.12,
+    "rcvg_max_suppress": 0.08,
+    "rcvg_min_keep": 0.92
+  },
+  "stage2_attention": "off",
+  "eval": {
+    "valid": {
+      "active_mode": "fused",
+      "loss": 0.024825457808753802,
+      "loss_fused": 0.024825457808753802,
+      "loss_anchor": 0.024932111613452435,
+      "loss_attn": 0.024932111613452435,
+      "acc_fused": 0.99040234375,
+      "acc_anchor": 0.99035791015625,
+      "acc_attn": 0.99035791015625,
+      "acc": 0.99040234375,
+      "pre": 0.9903982229564231,
+      "rec": 0.99040234375,
+      "f1": 0.9903976236529082
+    },
+    "testing_loader": {
+      "active_mode": "fused",
+      "loss": 1.0921298963891948,
+      "loss_fused": 1.0921298963891948,
+      "loss_anchor": 1.0929775446470529,
+      "loss_attn": 1.0929775446470529,
+      "acc_fused": 0.8447481015654967,
+      "acc_anchor": 0.8446621325997314,
+      "acc_attn": 0.8446621325997314,
+      "acc": 0.8447481015654967,
+      "pre": 0.8721135343323029,
+      "rec": 0.8447481015654967,
+      "f1": 0.8456517842581891
+    },
+    "targetmini": {
+      "active_mode": "fused",
+      "loss": 0.22022115485742688,
+      "loss_fused": 0.22022115485742688,
+      "loss_anchor": 0.22030464746057987,
+      "loss_attn": 0.22030464746057987,
+      "acc_fused": 0.9217734375,
+      "acc_anchor": 0.92169921875,
+      "acc_attn": 0.92169921875,
+      "acc": 0.9217734375,
+      "pre": 0.9222539478283865,
+      "rec": 0.9217734375,
+      "f1": 0.9217020657772537
+    }
+  }
+}

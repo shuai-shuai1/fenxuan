@@ -143,13 +143,23 @@ def confusion_matrix(predictions, targets, plot_name: str = None, tag_len: int =
         plt.colorbar()
         plt.title(f'{plot_name}\n{log}')
         if if_save:
+            import os
+            os.makedirs('saved_figs', exist_ok=True)
+            plt.tight_layout()
             plt.savefig(f'saved_figs/{plot_name}.png')
-        plt.show()
+        plt.close()
 
     return acc
 
 
 def plot_loss(loss_record: Dict[str, List[float]], plot_name: str):
+    def finite_stat(v: List[float], fn, default=np.nan):
+        arr = np.asarray(v, dtype=np.float64)
+        arr = arr[np.isfinite(arr)]
+        if arr.size <= 0:
+            return default
+        return float(fn(arr))
+
     plt.figure()
     plt.plot(loss_record["train"], label="train", linestyle="-", marker=".", linewidth=1, alpha=0.6)
     plt.plot(loss_record["vaild"], label="vaild", linestyle="-", marker=".", linewidth=1, alpha=0.6)
@@ -160,9 +170,15 @@ def plot_loss(loss_record: Dict[str, List[float]], plot_name: str):
     plt.legend()
     plt.xlabel('epoch')
     plt.ylabel('loss')
-    plt.title(f'{plot_name}\nmax acc: {max(loss_record["acc"]):.3f} min loss:{min(loss_record["test"]):.5f}')
+    max_acc = finite_stat(loss_record.get("acc", []), np.max)
+    min_test = finite_stat(loss_record.get("test", []), np.min)
+    max_acc_str = f'{max_acc:.3f}' if np.isfinite(max_acc) else 'nan'
+    min_test_str = f'{min_test:.5f}' if np.isfinite(min_test) else 'nan'
+    plt.title(f'{plot_name}\nmax acc: {max_acc_str} min loss:{min_test_str}')
+    import os
+    os.makedirs('saved_figs', exist_ok=True)
+    plt.tight_layout()
     plt.savefig(f'saved_figs/{plot_name}_loss.png')
-    plt.show()
     plt.close()
 
 
